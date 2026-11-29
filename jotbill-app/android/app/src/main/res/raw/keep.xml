@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  shrinkResources 安全白名单：
+  React Native 通过 Resources.getIdentifier 动态按名称加载 JS require() 打包出的图片，
+  动态桌面图标通过 Manifest activity-alias 切换 mipmap，音效通过 raw 资源播放。
+  显式保留这些前缀，确保 R8 资源裁剪不会误删图片、图标或音效。
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/public_*,@drawable/src_*,@drawable/assets_*,@drawable/node_modules_*,@mipmap/ic_launcher*,@raw/hp_sfx_*"
+    tools:shrinkMode="safe" />
