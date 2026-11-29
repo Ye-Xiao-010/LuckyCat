@@ -6,6 +6,7 @@ import com.facebook.react.bridge.*
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.ReactInstanceManager
 import com.facebook.react.bridge.JSBundleLoader
+import com.jotbill.app.BuildConfig
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -177,6 +178,27 @@ class HotUpdateModule(reactContext: ReactApplicationContext) :
     }
 
     override fun getName(): String = NAME
+
+    /**
+     * 向 JS 暴露原生 APK 的真实版本信息。
+     *
+     * JS 契约（`src/services/hotUpdate/index.ts` / `useHotUpdate`）逐字依赖以下键名：
+     * - `nativeVersionName`：BuildConfig.VERSION_NAME
+     * - `nativeVersionCode`：BuildConfig.VERSION_CODE
+     *
+     * 客户端据此在本地独立完成原生版本门禁校验（服务端 bundle 只下发
+     * minNativeCode / maxNativeCode 范围），不再依赖 package.json 中的版本号。
+     */
+    override fun getConstants(): Map<String, Any> = mapOf(
+        "nativeVersionName" to BuildConfig.VERSION_NAME,
+        "nativeVersionCode" to BuildConfig.VERSION_CODE,
+    )
+
+    /** 异步读取原生版本名的备用入口（常量通道不可用时使用）。 */
+    @ReactMethod
+    fun getNativeVersion(promise: Promise) {
+        promise.resolve(BuildConfig.VERSION_NAME)
+    }
 
     private fun getPrefs(): SharedPreferences {
         return reactApplicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

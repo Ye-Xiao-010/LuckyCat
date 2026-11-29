@@ -27,6 +27,8 @@ export { default as EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
 export { default as QueryErrorBanner } from './QueryErrorBanner';
 export type { QueryErrorBannerProps } from './QueryErrorBanner';
+export { default as AppErrorBoundary } from './AppErrorBoundary';
+export type { AppErrorBoundaryProps } from './AppErrorBoundary';
 
 // Neo-Brutalism 组件
 export { default as BrutalPressable } from './BrutalPressable';

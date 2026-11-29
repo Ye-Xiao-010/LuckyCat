@@ -12,15 +12,37 @@ const CONFIG = {
   apkPath: path.join(__dirname, '../android/app/build/outputs/apk/release/app-release.apk'),
 };
 
-// 从 .env.production 读取 API_BASE_URL
+// 读取 API_BASE_URL：环境变量优先（CI 用 vars.API_BASE_URL），其次 .env.production
 function getApiBaseUrl() {
+  const fromEnv = process.env.API_BASE_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+
   const envPath = path.join(__dirname, '../.env.production');
   if (fs.existsSync(envPath)) {
     const content = fs.readFileSync(envPath, 'utf8');
-    const match = content.match(/API_BASE_URL=(.+)/);
-    if (match) return match[1].trim().replace(/\/$/, '');
+    const match = content.match(/^\s*API_BASE_URL\s*=\s*(.+)$/m);
+    if (match) {
+      const value = match[1]
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+        .replace(/\/$/, '');
+      if (value) return value;
+    }
   }
-  throw new Error('API_BASE_URL not found. Ensure .env.production exists with API_BASE_URL.');
+  throw new Error(
+    'API_BASE_URL not found. Set the API_BASE_URL environment variable or add API_BASE_URL to .env.production.',
+  );
+}
+
+// 发布前置校验：缺配置时立即失败，避免打完 APK 才在上传阶段报错
+function validateReleaseConfig() {
+  const releaseApiKey = process.env.RELEASE_API_KEY?.trim();
+  if (!releaseApiKey) {
+    throw new Error(
+      '缺少 RELEASE_API_KEY 环境变量，无法发布 APK。请先设置发布管理密钥，例如：RELEASE_API_KEY=your-key node scripts/release.js',
+    );
+  }
+  getApiBaseUrl();
 }
 
 // 读取当前版本
@@ -123,6 +145,16 @@ function buildApk() {
 // 上传 APK
 function uploadApk(version, updateLog) {
   return new Promise((resolve, reject) => {
+    const releaseApiKey = process.env.RELEASE_API_KEY?.trim();
+    if (!releaseApiKey) {
+      reject(
+        new Error(
+          '缺少 RELEASE_API_KEY 环境变量，无法上传 APK。请先设置发布管理密钥，例如：RELEASE_API_KEY=your-key node scripts/release.js',
+        ),
+      );
+      return;
+    }
+
     console.log('📤 上传 APK...');
 
     const apiBaseUrl = getApiBaseUrl();
@@ -141,7 +173,10 @@ function uploadApk(version, updateLog) {
       port: url.port || (isHttps ? 443 : 80),
       path: url.pathname,
       method: 'POST',
-      headers: form.getHeaders(),
+      headers: {
+        ...form.getHeaders(),
+        'x-release-api-key': releaseApiKey,
+      },
     };
 
     const client = isHttps ? https : http;
@@ -221,24 +256,27 @@ async function main() {
   if (isCI) console.log('   (CI 模式)\n');
 
   try {
+    // 0. 发布前置校验：必须在版本自增与 buildApk() 之前完成（fail-fast）
+    validateReleaseConfig();
+
     const projectRoot = path.join(__dirname, '..');
 
-    // 0. 同步远程 Git 信息，避免重复版本号 / 重复 tag
+    // 1. 同步远程 Git 信息，避免重复版本号 / 重复 tag
     syncRemoteGitState(projectRoot);
 
-    // 1. 递增版本号
+    // 2. 递增版本号
     const newVersion = bumpVersion(versionType, projectRoot);
 
-    // 2. 更新 Android 版本
+    // 3. 更新 Android 版本
     updateAndroidVersion(newVersion);
 
-    // 3. 打包 APK
+    // 4. 打包 APK
     buildApk();
 
-    // 4. 上传 APK 并创建版本记录
+    // 5. 上传 APK 并创建版本记录
     const result = await uploadApk(newVersion, updateLog);
 
-    // 5. 提交版本变更到 Git
+    // 6. 提交版本变更到 Git
     commitVersionChange(newVersion, updateLog, isCI);
 
     console.log('\n🎉 发布完成！');

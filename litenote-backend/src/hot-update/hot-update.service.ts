@@ -96,6 +96,9 @@ export class HotUpdateService {
         downloadUrl: latest.downloadUrl,
         fileHash: latest.fileHash,
         fileSize: latest.fileSize,
+        // 原生版本门禁元数据：客户端据此在本地再次校验，避免仅依赖服务端过滤。
+        minNativeCode: latest.minNativeCode,
+        maxNativeCode: latest.maxNativeCode ?? undefined,
         patchAvailable,
         patchUrl: patchAvailable ? latest.patchUrl : undefined,
         patchHash: patchAvailable ? latest.patchHash : undefined,

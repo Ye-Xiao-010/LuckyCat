@@ -84,7 +84,11 @@ class BackupModule(
 
         scope.launch {
             try {
-                val backup = backupManager.createBackup(encrypt)
+                // 与分块导入/撤销/恢复共用同一把进程级生命周期锁：快照必须在
+                // 没有在途 chunk 时读取，否则可能备份到半批数据。
+                val backup = importEngine.withLifecycleLock {
+                    backupManager.createBackup(encrypt)
+                }
                 withContext(Dispatchers.Main) {
                     val activity = reactContext.currentActivity
                     if (activity == null) {
@@ -174,8 +178,14 @@ class BackupModule(
 
         scope.launch {
             try {
+                // 若有在途导入，先请求取消：execute 会在下一个分块/行边界检查到
+                // 取消标记并退出，随后释放生命周期锁；恢复再进入同一把锁执行，
+                // 二者不可能交错（否则恢复后仍可能被在途 chunk 写脏）。
+                importEngine.requestCancel()
                 val parsed = backupManager.parse(readBackupBytes(filePath), filePath)
-                val result = backupManager.executeRestore(parsed, strategy)
+                val result = importEngine.withLifecycleLock {
+                    backupManager.executeRestore(parsed, strategy)
+                }
                 // 恢复会整体替换预算与账单：清掉旧档位键后重算，避免旧掩码压制新数据提醒。
                 BudgetReminderNotifier.resetAlertState(reactContext)
                 runCatching { BudgetReminderNotifier.checkAndNotify(database) }

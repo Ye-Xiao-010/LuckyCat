@@ -172,11 +172,35 @@ interface BillDao {
     @Query("SELECT COUNT(*) FROM bills WHERE category_id = :categoryId")
     suspend fun countByCategoryId(categoryId: String): Int
 
+    /**
+     * 账单列表分页查询。
+     *
+     * 两个可选下钻/等价开关（缺省 false，与历史行为逐字一致）：
+     * - [includeSubcategories]：`categoryId` 非空时同时命中其**直接子分类**
+     *   （`categories.parent_id = :categoryId`，与 [getCategoryStats] 的父分类上卷口径一致）；
+     * - [includeAccountingEquivalents]：`type = 'income'` 时并入 `refund`、
+     *   `type = 'expense'` 时并入 `fee`，与 [getSummary] / [getCategoryStats] 口径一致。
+     *
+     * ⚠️ [countFiltered] 的 WHERE 条件必须与本查询**逐字一致**（仅去掉排序/LIMIT），
+     * 否则 `total` / `hasMore` 与 `items` 对不上，翻页会出现空白页或漏页。
+     */
     @Query(
         """
         SELECT * FROM bills
-        WHERE (:type IS NULL OR type = :type)
-          AND (:categoryId IS NULL OR category_id = :categoryId)
+        WHERE (
+              :type IS NULL
+              OR type = :type
+              OR (:includeAccountingEquivalents != 0 AND :type = 'income' AND type = 'refund')
+              OR (:includeAccountingEquivalents != 0 AND :type = 'expense' AND type = 'fee')
+          )
+          AND (
+              :categoryId IS NULL
+              OR category_id = :categoryId
+              OR (
+                  :includeSubcategories != 0
+                  AND category_id IN (SELECT id FROM categories WHERE parent_id = :categoryId)
+              )
+          )
           AND (:accountId IS NULL OR account_id = :accountId)
           AND (:platform IS NULL OR platform = :platform)
           AND (:merchant IS NULL OR merchant = :merchant)
@@ -213,7 +237,9 @@ interface BillDao {
         orderBy: String,
         orderDirection: String,
         limit: Int,
-        offset: Int
+        offset: Int,
+        includeSubcategories: Boolean = false,
+        includeAccountingEquivalents: Boolean = false
     ): List<BillEntity>
 
     /**
@@ -227,8 +253,20 @@ interface BillDao {
     @Query(
         """
         SELECT COUNT(*) FROM bills
-        WHERE (:type IS NULL OR type = :type)
-          AND (:categoryId IS NULL OR category_id = :categoryId)
+        WHERE (
+              :type IS NULL
+              OR type = :type
+              OR (:includeAccountingEquivalents != 0 AND :type = 'income' AND type = 'refund')
+              OR (:includeAccountingEquivalents != 0 AND :type = 'expense' AND type = 'fee')
+          )
+          AND (
+              :categoryId IS NULL
+              OR category_id = :categoryId
+              OR (
+                  :includeSubcategories != 0
+                  AND category_id IN (SELECT id FROM categories WHERE parent_id = :categoryId)
+              )
+          )
           AND (:accountId IS NULL OR account_id = :accountId)
           AND (:platform IS NULL OR platform = :platform)
           AND (:merchant IS NULL OR merchant = :merchant)
@@ -252,7 +290,9 @@ interface BillDao {
         sourceType: String?,
         startDate: Long?,
         endDate: Long?,
-        keyword: String?
+        keyword: String?,
+        includeSubcategories: Boolean = false,
+        includeAccountingEquivalents: Boolean = false
     ): Int
 
     @Query("SELECT COUNT(*) FROM bills")

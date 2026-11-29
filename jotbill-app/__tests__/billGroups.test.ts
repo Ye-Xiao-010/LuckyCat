@@ -5,7 +5,11 @@
  * 转账不参与）、未知日期兜底、首页截断规则（完整日组、首组不拆）。
  */
 import type { Bill, TransactionType } from '../src/native';
-import { groupBillsByDay, limitBillDayGroups } from '../src/utils/billGroups';
+import {
+  groupBillsByDay,
+  limitBillDayGroups,
+  reconcileDayGroupsWithDailyTrends,
+} from '../src/utils/billGroups';
 
 function makeBill(
   id: string,
@@ -65,6 +69,53 @@ describe('groupBillsByDay', () => {
     expect(groups.map(group => group.dateKey)).toEqual(['2026-11-13', 'unknown']);
     expect(groups[1].date).toBeNull();
     expect(groups[1].expenseMinor).toBe(100);
+  });
+});
+
+describe('reconcileDayGroupsWithDailyTrends', () => {
+  it('用原生全量日汇总覆盖被 limit 截断的日小计（原生已是分，不再换算）', () => {
+    const groups = groupBillsByDay([
+      makeBill('1', '2026-11-13T09:00:00', 2500, 'expense'),
+      makeBill('2', '2026-11-13T10:00:00', 1000, 'income'),
+    ]);
+    expect(groups[0].expenseMinor).toBe(2500);
+
+    const [reconciled] = reconcileDayGroupsWithDailyTrends(groups, [
+      { date: '2026-11-13', income: 50000, expense: 123456 },
+    ]);
+
+    expect(reconciled.incomeMinor).toBe(50000);
+    expect(reconciled.expenseMinor).toBe(123456);
+    // 明细与分组信息保持原样，只改日小计
+    expect(reconciled.bills.map(bill => bill.id)).toEqual(['2', '1']);
+    expect(reconciled.dateKey).toBe('2026-11-13');
+    // 不修改入参
+    expect(groups[0].expenseMinor).toBe(2500);
+    expect(groups[0].incomeMinor).toBe(1000);
+  });
+
+  it('未匹配到当日统计时保留原分组累计值', () => {
+    const groups = groupBillsByDay([
+      makeBill('1', '2026-11-13T09:00:00', 2500, 'expense'),
+      makeBill('2', '2026-11-12T09:00:00', 800, 'expense'),
+    ]);
+
+    const reconciled = reconcileDayGroupsWithDailyTrends(groups, [
+      { date: '2026-11-01', income: 99999, expense: 99999 },
+    ]);
+
+    expect(reconciled[0].expenseMinor).toBe(2500);
+    expect(reconciled[1].expenseMinor).toBe(800);
+    expect(reconciled[1]).toBe(groups[1]);
+  });
+
+  it('dailyTrends 缺省或为空时原样返回分组', () => {
+    const groups = groupBillsByDay([
+      makeBill('1', '2026-11-13T09:00:00', 2500, 'expense'),
+    ]);
+
+    expect(reconcileDayGroupsWithDailyTrends(groups)).toBe(groups);
+    expect(reconcileDayGroupsWithDailyTrends(groups, [])).toBe(groups);
   });
 });
 

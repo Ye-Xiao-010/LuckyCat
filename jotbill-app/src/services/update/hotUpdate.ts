@@ -15,6 +15,10 @@ export interface HotUpdateBundleInfo {
   patchSize?: number;
   updateLog: string;
   forceUpdate: boolean;
+  /** 可安装该 bundle 的最低 APK 版本编码（major * 10000 + minor * 100 + patch）。 */
+  minNativeCode?: number;
+  /** 可安装该 bundle 的最高 APK 版本编码；null 表示不设上限（兼容旧服务端）。 */
+  maxNativeCode?: number | null;
 }
 
 export interface CheckHotUpdateResponse {

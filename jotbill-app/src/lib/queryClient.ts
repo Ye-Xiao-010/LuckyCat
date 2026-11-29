@@ -150,6 +150,8 @@ export const invalidateCache = {
     queryClient.invalidateQueries({ queryKey: ['daily-bills'] });
     queryClient.invalidateQueries({ queryKey: ['monthly-grid'] });
     queryClient.invalidateQueries({ queryKey: ['yearly-grid'] });
+    // 报表分类下钻（父分类上卷明细）：改删账单后已展开的下钻列表必须同步
+    queryClient.invalidateQueries({ queryKey: ['soft-report-category-drill'] });
     queryClient.invalidateQueries({ queryKey: ['asset-trend'] });
     queryClient.invalidateQueries({ queryKey: ['total-assets'] });
     queryClient.invalidateQueries({ queryKey: ['net-worth'] });
@@ -183,6 +185,14 @@ export const invalidateCache = {
    */
   categories: () => {
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.categories.all });
+    // 分类改名/改图标/改父子关系后，日视图明细、网格与首页/报表排行都缓存了
+    // 旧的分类名称与层级，必须一并失效，否则要等各自的 staleTime 到期才更新。
+    queryClient.invalidateQueries({ queryKey: ['daily-bills'] });
+    queryClient.invalidateQueries({ queryKey: ['daily-grid'] });
+    queryClient.invalidateQueries({ queryKey: ['monthly-grid'] });
+    queryClient.invalidateQueries({ queryKey: ['yearly-grid'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['soft-report-category-drill'] });
     queryClient.invalidateQueries({ queryKey: ['asset-trend'] });
     queryClient.invalidateQueries({ queryKey: ['total-assets'] });
     queryClient.invalidateQueries({ queryKey: ['statistics'] });

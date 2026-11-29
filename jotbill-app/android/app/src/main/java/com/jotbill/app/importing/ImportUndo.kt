@@ -73,9 +73,24 @@ internal class ImportUndo(
             var deletedCount = 0
             var rollbackCount = 0
 
-            val billAudits = database.auditEntryDao()
-                .getByEntityTypeAndOperator("bill", batchId)
-                .sortedByDescending { it.createdAt }
+            // 同一毫秒内可能发生多次 import_merge：必须按 oldValue.version 降序
+            // 从最新合并逐级回滚，否则稳定排序会停留在中间版本（详见 [ImportAuditRollbackOrder]）。
+            val billAudits = ImportAuditRollbackOrder.sort(
+                database.auditEntryDao().getByEntityTypeAndOperator("bill", batchId)
+            )
+            val pendingAudits = database.auditEntryDao()
+                .getByEntityTypeAndOperator("pending_transaction", batchId)
+            // 审计缺失保护：批次计数表明确实写入过账单/合并/待确认，但审计表里
+            // 找不到任何本批记录（典型场景：覆盖式备份恢复清空了 audit_entries）。
+            // 此时继续执行只会把批次标成 UNDONE，账单与余额分毫未动 —— 用户以为
+            // 撤销成功，实际数据仍在。宁可抛错并保持 COMPLETED，也不静默假撤销。
+            val wroteData = batch.importedCount > 0 || batch.mergedCount > 0 || batch.pendingCount > 0
+            if (wroteData && billAudits.isEmpty() && pendingAudits.isEmpty()) {
+                throw UndoException(
+                    "AUDIT_MISSING",
+                    "找不到该导入批次的审计记录（可能已被备份恢复清空），无法执行撤销"
+                )
+            }
             for (entry in billAudits) {
                 when (entry.action) {
                     "import_create" -> {
@@ -108,8 +123,6 @@ internal class ImportUndo(
             }
 
             var pendingDeletedCount = 0
-            val pendingAudits = database.auditEntryDao()
-                .getByEntityTypeAndOperator("pending_transaction", batchId)
             for (entry in pendingAudits) {
                 val pending = database.pendingTransactionDao().getById(entry.entityId) ?: continue
                 database.pendingTransactionDao().delete(pending)

@@ -67,7 +67,7 @@ import type { RecognitionPermission } from '../../native/runtime';
 import { formatPlatform } from '../../utils/platform';
 import { formatCurrency, formatSignedCurrency, formatTime } from '../../utils/format';
 import { getCategoryIcon, getCategoryColor, getBudgetStatusColor } from '../../constants/app';
-import { groupBillsByDay, limitBillDayGroups, type BillDayGroup } from '../../utils/billGroups';
+import { groupBillsByDay, limitBillDayGroups, reconcileDayGroupsWithDailyTrends, type BillDayGroup } from '../../utils/billGroups';
 import { CACHE_TIME, GC_TIME, QUERY_KEYS } from '../../lib/queryClient';
 import type {
   Account,
@@ -262,6 +262,13 @@ function DayTradeGroup({
             category?.icon || getCategoryIcon(category?.name);
           const isIncome =
             bill.type === 'income' || bill.type === 'refund';
+          const isExpense =
+            bill.type === 'expense' || bill.type === 'fee';
+          const isNeutral = !isIncome && !isExpense;
+          // 转账/还款/调整不参与收支，金额不带正负号，避免渲染成红色 -¥ 支出
+          const amountLabel = isNeutral
+            ? formatCurrency(Math.abs(bill.amountMinor) / 100)
+            : formatSignedCurrency(bill.amountMinor / 100, isIncome);
           const description =
             bill.description ||
             bill.merchant ||
@@ -304,7 +311,7 @@ function DayTradeGroup({
               accessibilityLabel={[
                 description,
                 accountLabel,
-                formatSignedCurrency(bill.amountMinor / 100, isIncome),
+                amountLabel,
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -355,11 +362,15 @@ function DayTradeGroup({
                 <Text
                   style={[
                     styles.transactionAmount,
-                    isIncome ? styles.incomeAmount : styles.expenseAmount,
+                    isIncome
+                      ? styles.incomeAmount
+                      : isExpense
+                        ? styles.expenseAmount
+                        : styles.neutralAmount,
                   ]}
                   numberOfLines={1}
                 >
-                  {formatSignedCurrency(bill.amountMinor / 100, isIncome)}
+                  {amountLabel}
                 </Text>
                 {account ? <AccountBadge account={account} /> : null}
               </View>
@@ -605,6 +616,8 @@ export default function DashboardScreen({ onSelectTab }: DashboardScreenProps = 
   const budgetEnabled = isDisplayPrefsLoaded && showDashboardBudget;
   const {
     recentBills,
+    statistics,
+    hasMoreRecentBills: dashboardHasMoreRecentBills,
     monthIncome,
     monthExpense,
     monthBalance,
@@ -736,11 +749,23 @@ export default function DashboardScreen({ onSelectTab }: DashboardScreenProps = 
   const hasAnyBudgetOrGoal =
     (budgetProgressData?.length ?? 0) > 0 || (goalProgressData?.length ?? 0) > 0;
 
-  // 按本地日期分组（30 条原始数据 → 最多 4 个完整日组 / 12 笔）
+  // 按本地日期分组（30 条原始数据 → 最多 4 个完整日组 / 12 笔）。
+  // limit 30 只截断明细，日小计改用原生 dailyTrends 全量覆盖，避免单日超 30 笔时
+  // 「支出/收入」小计静默偏小；日组被截断或拉取本身还有更早账单时保留「查看更早」入口。
   const {
     groups: recentDayGroups,
     hasMore: hasMoreRecentBills,
-  } = useMemo(() => limitBillDayGroups(groupBillsByDay(recentBills)), [recentBills]);
+  } = useMemo(() => {
+    const reconciled = reconcileDayGroupsWithDailyTrends(
+      groupBillsByDay(recentBills),
+      statistics?.dailyTrends,
+    );
+    const limited = limitBillDayGroups(reconciled);
+    return {
+      groups: limited.groups,
+      hasMore: limited.hasMore || dashboardHasMoreRecentBills,
+    };
+  }, [recentBills, statistics, dashboardHasMoreRecentBills]);
 
   const currentDate = new Date();
   const monthName = isHogwarts
@@ -2179,6 +2204,9 @@ const createStyles = (colors: ThemeColors, shape: ThemeShape, isDark: boolean) =
     },
     expenseAmount: {
       color: colors.expense,
+    },
+    neutralAmount: {
+      color: colors.textSecondary,
     },
     moreDaysButton: {
       alignItems: 'center',

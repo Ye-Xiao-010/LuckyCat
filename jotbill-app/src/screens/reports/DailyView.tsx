@@ -24,12 +24,28 @@ import { CalendarSkeleton } from '../../components/skeleton/ReportSkeletons';
 import BillItem from '../../components/business/BillItem';
 import type { BillData as BillItemData } from '../../components/business/BillItem';
 import { typography } from '../../theme';
-import { formatNumber } from '../../utils/format';
+import { formatDate, formatNumber } from '../../utils/format';
 
 interface DailyViewProps {
   initialYear?: number;
   initialMonth?: number;
   initialSelectedDay?: string | null;
+}
+
+/**
+ * 报表账单 → 列表项数据。occurredAt 是 UTC ISO（如 2026-10-10T17:30:00.000Z），
+ * 直接截断前 10 位会让东八区 00:00–07:59 的账单显示成前一天，必须先转本地日期。
+ */
+export function toBillItemData(bill: ReportBill): BillItemData {
+  return {
+    id: bill.id,
+    category: bill.category?.name || '未分类',
+    amount: bill.amount,
+    type: bill.type,
+    date: formatDate(bill.date) || bill.date.split('T')[0],
+    description: bill.description,
+    icon: bill.category?.icon || '💰',
+  };
 }
 
 export default function DailyView({
@@ -111,18 +127,13 @@ export default function DailyView({
   };
 
   // 映射本地账单到列表组件需要的显示格式。
-  const mapBill = (bill: ReportBill): BillItemData => ({
-    id: bill.id,
-    category: bill.category?.name || '未分类',
-    amount: bill.amount,
-    type: bill.type,
-    date: bill.date.split('T')[0],
-    description: bill.description,
-    icon: bill.category?.icon || '💰',
-  });
+  const mapBill = toBillItemData;
 
   // 计算选中日的汇总
   const selectedDayData = selectedDay ? dailyMap.get(selectedDay) : null;
+  // hasMore 可能只代表被过滤掉的转账/还款/调整，只有确实还有未展示的
+  // 收支明细时才提示“已截断”，避免把隐藏的转账笔数算成更多记录。
+  const showTruncatedNotice = billsHasMore && billsTotal > bills.length;
 
   // ⚠️ 加载中不渲染日历：dailyMap 是空 Map，CalendarGrid 会画出一张
   // "整月无记录"的日历 —— 用户以为这个月没记账。
@@ -223,7 +234,7 @@ export default function DailyView({
                   上方汇总取自 dailyTrends（全量），下方明细只到 100 笔 ——
                   超过时会出现"汇总 ¥5,000、明细只列 ¥300"的自相矛盾画面，
                   而用户完全无从判断缺了多少。 */}
-              {billsHasMore ? (
+              {showTruncatedNotice ? (
                 <View style={styles.truncatedNotice}>
                   <Text style={styles.truncatedText}>
                     仅显示最近 {bills.length} 笔，当天共 {billsTotal} 笔。

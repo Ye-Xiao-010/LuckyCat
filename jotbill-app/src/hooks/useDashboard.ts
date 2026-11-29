@@ -11,6 +11,8 @@ import type { Bill, BillStatistics } from '../native';
 interface DashboardData {
   statistics: BillStatistics | null;
   recentBills: Bill[];
+  /** 最近账单查询本身还有更早记录（limit 30 之外） */
+  hasMoreRecentBills: boolean;
   monthIncome: number;
   monthExpense: number;
   monthBalance: number;
@@ -49,6 +51,7 @@ async function fetchDashboardData(month: string): Promise<DashboardData> {
   return {
     statistics,
     recentBills: bills.items,
+    hasMoreRecentBills: bills.hasMore,
     monthIncome,
     monthExpense,
     monthBalance: monthIncome - monthExpense,
@@ -78,6 +81,7 @@ export function useDashboard(enabled: boolean = true) {
     data: query.data,
     statistics: query.data?.statistics ?? null,
     recentBills: query.data?.recentBills ?? [],
+    hasMoreRecentBills: query.data?.hasMoreRecentBills ?? false,
     monthIncome: query.data?.monthIncome ?? 0,
     monthExpense: query.data?.monthExpense ?? 0,
     monthBalance: query.data?.monthBalance ?? 0,

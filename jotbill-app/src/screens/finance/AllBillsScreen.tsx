@@ -40,6 +40,15 @@ import {
 } from '../../utils/date';
 import type { Bill, BillFilter } from '../../native';
 
+/** 账单类型 → 行展示方向：收入含退款、支出含手续费，其余（转账/还款/调整）中性。 */
+export function toBillItemType(
+  type: Bill['type'],
+): 'income' | 'expense' | 'neutral' {
+  if (type === 'income' || type === 'refund') return 'income';
+  if (type === 'expense' || type === 'fee') return 'expense';
+  return 'neutral';
+}
+
 
 const AllBillsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -106,6 +115,9 @@ const AllBillsScreen: React.FC = () => {
         const params: BillFilter = {};
         if (filter !== 'all') {
           params.type = filter;
+          // 与 calculateMonthTotal / 行展示口径一致：收入筛选包含退款、
+          // 支出筛选包含手续费，否则筛选后的合计会凭空少掉这些记录。
+          params.includeAccountingEquivalents = true;
         }
 
         if (timeRange === 'month') {
@@ -341,10 +353,7 @@ const AllBillsScreen: React.FC = () => {
                     formatPlatform(bill.platform) ||
                     '未分类',
                   amount: bill.amountMinor / 100,
-                  type:
-                    bill.type === 'income' || bill.type === 'refund'
-                      ? 'income'
-                      : 'expense',
+                  type: toBillItemType(bill.type),
                   date: new Date(bill.occurredAt).toLocaleString('zh-CN'),
                   description: bill.description,
                   icon: category?.icon || '📝',
