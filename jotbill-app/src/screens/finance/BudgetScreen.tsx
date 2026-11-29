@@ -23,7 +23,7 @@ import { ProgressBar, BrutalPressable } from '../../components/ui';
 import CategoryIcon from '../../components/business/CategoryIcon';
 import { getBudgetStatusColor } from '../../constants/app';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
-import { useStyles, useToast, useRefreshControlProps } from '../../hooks';
+import { useStyles, useToast, useRefreshControlProps, useBudgetProgress } from '../../hooks';
 import { useAlert, useTheme } from '../../providers';
 import { nativeData, type BudgetInput, type BudgetPeriod, type BudgetProgress, type Category } from '../../native';
 import { QUERY_KEYS, invalidateCache } from '../../lib/queryClient';
@@ -142,18 +142,14 @@ export default function BudgetScreen() {
   const [formCategoryId, setFormCategoryId] = useState<string | undefined>(undefined);
   const [formAlertAt, setFormAlertAt] = useState('80');
 
-  // 数据查询
-  const { data: budgetsData, isFetching: isBudgetsFetching, refetch } = useQuery({
-    queryKey: QUERY_KEYS.budgetProgress,
-    queryFn: () => nativeData.getBudgetProgress(),
-  });
+  // 数据查询（与首页/账单失效共用同一领域缓存：QUERY_KEYS.budgetProgress）
+  const { budgetProgress: budgets, isFetching: isBudgetsFetching, refetch } = useBudgetProgress();
 
   const { data: categories, isFetching: isCategoriesFetching } = useQuery({
     queryKey: QUERY_KEYS.categories.byType('expense'),
     queryFn: () => nativeData.getCategories('expense'),
   });
 
-  const budgets = budgetsData ?? [];
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
   const totalBudgets = budgets.length;
   const activeBudgets = budgets.filter(
