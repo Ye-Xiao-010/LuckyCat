@@ -41,25 +41,25 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react-native';
-import { ThemeColors } from '../theme/colors';
-import { borderRadius, spacing, type ThemeShape } from '../theme';
-import { useStyles } from '../hooks';
-import { useDisplayPreferences, useTheme } from '../providers';
+import { ThemeColors } from '../../theme/colors';
+import { borderRadius, spacing, type ThemeShape } from '../../theme';
+import { useStyles } from '../../hooks';
+import { useDisplayPreferences, useTheme } from '../../providers';
 import {
   nativeAi,
   nativeAutoBookkeeping,
   nativeData,
   nativeRecognition,
   nativeRuntime,
-} from '../native';
-import type { RecognitionPermission } from '../native/runtime';
-import { CACHE_TIME, GC_TIME, QUERY_KEYS } from '../lib/queryClient';
+} from '../../native';
+import type { RecognitionPermission } from '../../native/runtime';
+import { CACHE_TIME, GC_TIME, QUERY_KEYS } from '../../lib/queryClient';
 import {
   HOGWARTS_FONTS,
   HOGWARTS_HOUSES,
   HOGWARTS_IMAGES,
-} from '../constants/hogwartsAssets';
-import SettingsThemeSection from '../components/settings/SettingsThemeSection';
+} from '../../constants/hogwartsAssets';
+import SettingsThemeSection from '../../components/settings/SettingsThemeSection';
 
 export interface SettingsScreenProps {
   navigation?: any;

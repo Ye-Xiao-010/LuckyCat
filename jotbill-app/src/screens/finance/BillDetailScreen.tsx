@@ -18,7 +18,7 @@ import { ThemeShape } from '../../theme/shape';
 import { borderRadius, borderWidth, spacing, shadow } from '../../theme/spacing';
 import { nativeData } from '../../native';
 import { invalidateCache, QUERY_KEYS } from '../../lib/queryClient';
-import { formatPlatform } from '../../utils/platform';
+import { formatPlatform } from '../../utils/paymentPlatform';
 import { formatCurrency } from '../../utils/format';
 import { useStyles } from '../../hooks';
 import AccountIcon from '../../components/business/AccountIcon';

@@ -38,15 +38,15 @@ import {
   Layers3,
   ShieldCheck,
 } from 'lucide-react-native';
-import { nativeBudgetReminder } from '../native/budgetReminder';
-import { nativePendingReminder } from '../native/pendingReminder';
-import { nativeRecognition, nativeRuntime } from '../native';
-import { paymentNotificationService } from '../services/paymentNotification';
-import { useAlert } from '../providers';
-import { useStyles, useRefreshControlProps } from '../hooks';
-import { borderRadius, borderWidth, shadow, spacing } from '../theme';
-import { ThemeColors } from '../theme/colors';
-import { ThemeShape } from '../theme/shape';
+import { nativeBudgetReminder } from '../../native/budgetReminder';
+import { nativePendingReminder } from '../../native/pendingReminder';
+import { nativeRecognition, nativeRuntime } from '../../native';
+import { paymentNotificationService } from '../../services/paymentNotification';
+import { useAlert } from '../../providers';
+import { useStyles, useRefreshControlProps } from '../../hooks';
+import { borderRadius, borderWidth, shadow, spacing } from '../../theme';
+import { ThemeColors } from '../../theme/colors';
+import { ThemeShape } from '../../theme/shape';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 /** 与 RuntimeStatusScreen 同键同源（getRuntimeHealth），两页共享缓存、互相刷新。 */

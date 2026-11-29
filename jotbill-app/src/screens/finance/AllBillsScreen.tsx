@@ -27,7 +27,7 @@ import { useToast, useStyles, useRefreshControlProps } from '../../hooks';
 import { useTheme } from '../../providers';
 import { nativeData, type Account, type Category } from '../../native';
 import { CACHE_TIME, GC_TIME, QUERY_KEYS } from '../../lib/queryClient';
-import { formatPlatform } from '../../utils/platform';
+import { formatPlatform } from '../../utils/paymentPlatform';
 import { formatCurrency } from '../../utils/format';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';

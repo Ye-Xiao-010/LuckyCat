@@ -32,7 +32,8 @@ import { nativeData, type Account, type Rule } from '../../native';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
-import { useStyles, useRefreshControlProps } from '../../hooks';
+import { useRules, useStyles, useRefreshControlProps } from '../../hooks';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { useAlert } from '../../providers';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { typography } from '../../theme';
@@ -81,11 +82,15 @@ export default function RulesScreen() {
   const [editingRule, setEditingRule] = useState<Rule | null>(null);
   const [formVisible, setFormVisible] = useState(false);
 
-  const query = useQuery({ queryKey: ['rules'], queryFn: () => nativeData.getRules() });
-  const rules = query.data ?? [];
+  const {
+    rules,
+    isFetching: isRulesFetching,
+    refetch: refetchRules,
+  } = useRules();
 
   /** 规则变更后失效规则列表缓存。 */
-  const invalidateRules = () => queryClient.invalidateQueries({ queryKey: ['rules'] });
+  const invalidateRules = () =>
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rules });
 
   const toggleMutation = useMutation({
     mutationFn: ({ rule }: { rule: Rule }) =>
@@ -177,7 +182,7 @@ export default function RulesScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl {...refreshControlProps} refreshing={query.isFetching} onRefresh={() => query.refetch()} />}
+        refreshControl={<RefreshControl {...refreshControlProps} refreshing={isRulesFetching} onRefresh={() => refetchRules()} />}
       >
         <View style={styles.notice}>
           <Text style={styles.noticeText}>

@@ -16,19 +16,19 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { ChevronLeft, Plus, Trash2, Pencil } from 'lucide-react-native';
-import { ThemeColors } from '../theme/colors';
-import { ThemeShape } from '../theme/shape';
-import { spacing, borderRadius, borderWidth, shadow } from '../theme/spacing';
-import { ProgressBar, BrutalPressable } from '../components/ui';
-import CategoryIcon from '../components/business/CategoryIcon';
-import { getBudgetStatusColor } from '../constants/app';
-import { HOGWARTS_FONTS } from '../constants/hogwartsAssets';
-import { useStyles, useToast, useRefreshControlProps } from '../hooks';
-import { useAlert, useTheme } from '../providers';
-import { nativeData, type BudgetInput, type BudgetPeriod, type BudgetProgress, type Category } from '../native';
-import { QUERY_KEYS, invalidateCache } from '../lib/queryClient';
+import { ThemeColors } from '../../theme/colors';
+import { ThemeShape } from '../../theme/shape';
+import { spacing, borderRadius, borderWidth, shadow } from '../../theme/spacing';
+import { ProgressBar, BrutalPressable } from '../../components/ui';
+import CategoryIcon from '../../components/business/CategoryIcon';
+import { getBudgetStatusColor } from '../../constants/app';
+import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
+import { useStyles, useToast, useRefreshControlProps } from '../../hooks';
+import { useAlert, useTheme } from '../../providers';
+import { nativeData, type BudgetInput, type BudgetPeriod, type BudgetProgress, type Category } from '../../native';
+import { QUERY_KEYS, invalidateCache } from '../../lib/queryClient';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { typography } from '../theme';
+import { typography } from '../../theme';
 
 const PERIOD_OPTIONS: Array<{ value: BudgetPeriod; label: string }> = [
   { value: 'monthly', label: '月度' },

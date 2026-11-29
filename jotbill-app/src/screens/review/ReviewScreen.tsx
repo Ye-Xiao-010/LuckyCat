@@ -45,7 +45,7 @@ import {
   type TransactionType,
 } from '../../native';
 import { invalidateCache, QUERY_KEYS } from '../../lib/queryClient';
-import { formatPlatform } from '../../utils/platform';
+import { formatPlatform } from '../../utils/paymentPlatform';
 import { formatCurrency } from '../../utils/format';
 import AccountIcon from '../../components/business/AccountIcon';
 import { accountDisplayName, resolveAccountIcon } from '../../constants/accountIcons';

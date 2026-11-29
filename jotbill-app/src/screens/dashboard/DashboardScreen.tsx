@@ -64,7 +64,7 @@ import { useDashboard, useStyles, useRefreshControlProps } from '../../hooks';
 import { useAlert, useDisplayPreferences, useTheme } from '../../providers';
 import { nativeData, nativeRecognition, nativeRuntime } from '../../native';
 import type { RecognitionPermission } from '../../native/runtime';
-import { formatPlatform } from '../../utils/platform';
+import { formatPlatform } from '../../utils/paymentPlatform';
 import { formatCurrency, formatSignedCurrency, formatTime } from '../../utils/format';
 import { getCategoryIcon, getCategoryColor, getBudgetStatusColor } from '../../constants/app';
 import { groupBillsByDay, limitBillDayGroups, reconcileDayGroupsWithDailyTrends, type BillDayGroup } from '../../utils/billGroups';
