@@ -116,6 +116,10 @@ export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        // 单机离线优先：数据源为本地 SQLite Room 原生桥接，必须始终允许执行，
+        // 避免飞行模式/无网络时被 TanStack Query 默认 networkMode:'online' 暂停。
+        networkMode: 'always',
+
         // 默认 staleTime：数据被认为是新鲜的时间
         staleTime: CACHE_TIME.BILLS_LIST,
 
@@ -129,13 +133,16 @@ export function createQueryClient() {
         // 窗口聚焦时不自动重新获取（RN 中通过 AppState 手动控制）
         refetchOnWindowFocus: false,
 
-        // 网络恢复时重新获取
-        refetchOnReconnect: true,
+        // 本地数据库查询不依赖网络连接，网络恢复无需无谓重查
+        refetchOnReconnect: false,
 
         // 挂载时如果数据过期则重新获取
         refetchOnMount: true,
       },
       mutations: {
+        // 本地写入同样不得因无网络而挂起
+        networkMode: 'always',
+
         // mutation 重试配置
         retry: 1,
       },

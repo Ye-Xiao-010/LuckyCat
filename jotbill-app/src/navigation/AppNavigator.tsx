@@ -60,13 +60,17 @@ function MainNavigator({ navigation }: { navigation: any }) {
   const handleTabPress = (key: string) => {
     if (key === 'add') {
       playMagicSound('quill');
-      Sentry.captureMessage('用户点击记账按钮', {
-        level: 'info',
-        tags: {
-          action: 'navigation',
-          screen: 'create_bill',
-        },
-      });
+      try {
+        Sentry.captureMessage('用户点击记账按钮', {
+          level: 'info',
+          tags: {
+            action: 'navigation',
+            screen: 'create_bill',
+          },
+        });
+      } catch {
+        // 离线或 Sentry 未初始化时不得阻塞记账导航
+      }
       navigation.navigate('CreateBill');
     } else {
       setActiveTab(key);
