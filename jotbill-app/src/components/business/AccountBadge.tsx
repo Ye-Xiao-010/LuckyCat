@@ -29,7 +29,7 @@ export interface AccountBadgeProps {
   testID?: string;
 }
 
-export default function AccountBadge({
+function AccountBadge({
   account,
   compact = false,
   style,
@@ -125,6 +125,20 @@ export default function AccountBadge({
     </View>
   );
 }
+
+/**
+ * 列表内使用的 memo 版本：账单行随筛选/分页频繁重渲染，
+ * account 引用不变时直接跳过微标子树。
+ *
+ * ⚠️ 默认导出刻意保留未包裹的组件本体：react-test-renderer 的
+ * `findAllByType` 按 `fiber.type` 比对，而 React 会把无自定义 compare 的
+ * memo 展开成 SimpleMemoComponent（fiber.type 变回内层函数）—— 若默认导出
+ * memo 对象，现有 dashboardAccountBadge 测试将无法命中 AccountBadge。
+ * 因此列表行（BillItem）显式引用具名的 MemoizedAccountBadge。
+ */
+export const MemoizedAccountBadge = React.memo(AccountBadge);
+
+export default AccountBadge;
 
 const styles = StyleSheet.create({
   badge: {

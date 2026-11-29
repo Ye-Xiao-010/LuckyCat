@@ -203,6 +203,10 @@ export interface BillFilter {
   orderDirection?: 'asc' | 'desc';
   sourceType?: TransactionSource;
   keyword?: string;            // 描述/商户/商品模糊搜索
+  /** 父分类下钻：categoryId 命中父分类时连带返回全部直接子分类账单（缺省 false） */
+  includeSubcategories?: boolean;
+  /** 收支口径等价合并：income 连带 refund、expense 连带 fee（缺省 false） */
+  includeAccountingEquivalents?: boolean;
 }
 
 /**

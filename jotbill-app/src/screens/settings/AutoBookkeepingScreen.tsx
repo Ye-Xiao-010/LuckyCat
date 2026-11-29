@@ -8,7 +8,6 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -32,6 +31,7 @@ import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
 import { useStyles } from '../../hooks';
+import { useAlert } from '../../providers';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const SETTINGS_QUERY_KEY = QUERY_KEYS.bookkeeping.settings;
@@ -43,6 +43,7 @@ export default function AutoBookkeepingScreen() {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const styles = useStyles(createStyles);
+  const { alert } = useAlert();
 
   const settingsQuery = useQuery({
     queryKey: SETTINGS_QUERY_KEY,
@@ -65,7 +66,7 @@ export default function AutoBookkeepingScreen() {
 
   const requestKeepAlive = useCallback(() => {
     keepAlivePromptShown.current = true;
-    Alert.alert(
+    alert(
       '开启后台守护？',
       '开启后 JotBill 会显示一条低重要性常驻通知，降低最近任务被清理后漏记的概率。\n\n它不会轮询屏幕，也不会定时唤醒；自动记账仍然只在支付事件发生时工作。',
       [
@@ -90,9 +91,8 @@ export default function AutoBookkeepingScreen() {
           },
         },
       ],
-      { cancelable: false },
     );
-  }, [invalidate]);
+  }, [alert, invalidate]);
 
   useEffect(() => {
     if (keepAlivePromptShown.current) return;
@@ -114,12 +114,12 @@ export default function AutoBookkeepingScreen() {
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.recognition.permissions }),
       ]);
     },
-    onError: () => Alert.alert('设置失败', '无法保存静默记账设置，请重试。'),
+    onError: () => alert('设置失败', '无法保存静默记账设置，请重试。'),
   });
   const autoBookedNotificationMutation = useMutation({
     mutationFn: nativeAutoBookkeeping.setAutoBookedNotificationEnabled,
     onSuccess: invalidate,
-    onError: () => Alert.alert('设置失败', '无法保存通知设置，请重试。'),
+    onError: () => alert('设置失败', '无法保存通知设置，请重试。'),
   });
   const channelMutation = useMutation({
     mutationFn: ({ channel, enabled }: { channel: string; enabled: boolean }) =>

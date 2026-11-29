@@ -1,15 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, ChevronLeft, Download, FileText, FileUp, Trash2, X } from 'lucide-react-native';
-import { nativeBackup } from '../../native';
-import type { BackupSummary, RestorePreview } from '../../../../docs/types/Native';
+import { nativeBackup, type BackupSummary, type RestorePreview } from '../../native';
 import { invalidateCache } from '../../lib/queryClient';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
 import { useStyles } from '../../hooks';
+import { useAlert } from '../../providers';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 type StatusKind = 'success' | 'error' | 'info';
@@ -42,6 +42,7 @@ export default function DataManagementScreen() {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const styles = useStyles(createStyles);
+  const { alert } = useAlert();
   const [exporting, setExporting] = useState(false);
   const [creatingBackup, setCreatingBackup] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -94,7 +95,7 @@ export default function DataManagementScreen() {
     setStatus(null);
     try {
       const result = await nativeBackup.exportData('csv');
-      Alert.alert('导出完成', 'CSV 文件已保存到你选择的位置。', [{ text: '知道了' }]);
+      alert('导出完成', 'CSV 文件已保存到你选择的位置。', [{ text: '知道了' }]);
       return result;
     } catch (error) {
       if (isErrorWithCode(error, 'EXPORT_CANCELLED')) return;
@@ -201,7 +202,7 @@ export default function DataManagementScreen() {
       restoringRef.current ||
       clearingRef.current
     ) return;
-    Alert.alert(
+    alert(
       '确认覆盖恢复',
       `将替换备份范围内的账单、账户、分类等数据。重复记录按替换处理，恢复失败会回滚。\n\n备份记录：${countText(preview.recordSummary.totalCount)}`,
       [
@@ -226,7 +227,7 @@ export default function DataManagementScreen() {
     // 后者没了就再也无法撤销那次导入。
     // 且不可逆：BackupManager 只备份 11 张表，"先备份再清除"救不回这几类。
     // 文案必须与实际范围一致，否则用户会以为"只是清账本"。
-    Alert.alert(
+    alert(
       '清除本地数据',
       '这会清空本机全部数据，且无法撤销：\n\n' +
         '· 账单、账户、分类、预算、财务目标、规则、余额校准\n' +
@@ -252,7 +253,7 @@ export default function DataManagementScreen() {
             await nativeBackup.clearData();
             invalidateCache.all();
             queryClient.clear();
-            Alert.alert(
+            alert(
               '已清除',
               '本地全部数据已删除，包括 AI 对话历史、待确认交易与导入批次。',
             );

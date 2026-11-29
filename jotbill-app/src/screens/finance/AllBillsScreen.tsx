@@ -1,8 +1,8 @@
 /**
  * 全部账单页面 - Neo-Brutalism 风格
- * 描边筛选栏 + 描边月份分组 + 列表项
+ * 描边筛选栏 + 描边月份分组 + 列表项（增量分页）
  */
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
   Image,
   View,
@@ -20,7 +20,7 @@ import {
   useFocusEffect,
 } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
-import { BillItem } from '../../components';
+import { BillItem, type BillData } from '../../components';
 import { HogwartsStarDivider } from '../../components/ui';
 import QueryErrorBanner from '../../components/ui/QueryErrorBanner';
 import { useToast, useStyles, useRefreshControlProps } from '../../hooks';
@@ -40,6 +40,9 @@ import {
 } from '../../utils/date';
 import type { Bill, BillFilter } from '../../native';
 
+/** 单页账单数：首屏与追加分页共用，避免一次性拉全量导致长列表首开卡顿。 */
+export const PAGE_SIZE = 50;
+
 /** 账单类型 → 行展示方向：收入含退款、支出含手续费，其余（转账/还款/调整）中性。 */
 export function toBillItemType(
   type: Bill['type'],
@@ -49,6 +52,43 @@ export function toBillItemType(
   return 'neutral';
 }
 
+/** SectionList 的行数据：账单原文 + 预计算的展示模型 + 账户，渲染时无需再分配对象。 */
+interface BillRow {
+  bill: Bill;
+  display: BillData;
+  account?: Account;
+}
+
+/** 原始账单 → BillItem 展示模型。 */
+function toBillDisplay(rawBill: Bill, category?: Category): BillData {
+  return {
+    id: rawBill.id.toString(),
+    category:
+      rawBill.merchant ||
+      category?.name ||
+      rawBill.productDescription ||
+      formatPlatform(rawBill.platform) ||
+      '未分类',
+    amount: rawBill.amountMinor / 100,
+    type: toBillItemType(rawBill.type),
+    date: new Date(rawBill.occurredAt).toLocaleString('zh-CN'),
+    description: rawBill.description,
+    icon: category?.icon || '📝',
+  };
+}
+
+/** 按月分组；账单本身按时间倒序返回，Object.entries 保持月份倒序。 */
+function groupBillsByMonth(billList: Bill[]): { [key: string]: Bill[] } {
+  const grouped: { [key: string]: Bill[] } = {};
+  billList.forEach(bill => {
+    const key = formatMonthDisplay(bill.occurredAt);
+    if (!grouped[key]) {
+      grouped[key] = [];
+    }
+    grouped[key].push(bill);
+  });
+  return grouped;
+}
 
 const AllBillsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
@@ -62,11 +102,12 @@ const AllBillsScreen: React.FC = () => {
     | { initialFilter?: 'all' | 'income' | 'expense' }
     | undefined;
 
-  const [groupedBills, setGroupedBills] = useState<{ [key: string]: Bill[] }>(
-    {},
-  );
+  const [bills, setBills] = useState<Bill[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
   /** 加载失败信息；非空时渲染失败态而非"暂无账单"空态 */
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'income' | 'expense'>(
@@ -75,6 +116,14 @@ const AllBillsScreen: React.FC = () => {
   const [timeRange, setTimeRange] = useState<
     'all' | 'month' | 'lastMonth' | 'custom'
   >('all');
+
+  /**
+   * 请求序号：切换筛选 / 下拉刷新时自增，用于丢弃过期响应。
+   * 否则旧筛选的第 2 页可能晚于新筛选的第 1 页返回，把数据串进新列表。
+   */
+  const requestSeqRef = useRef(0);
+  /** 同步锁：onEndReached 可能在 state 更新前连续触发，避免重复追加同一页。 */
+  const loadingMoreRef = useRef(false);
 
   const { data: categories = [] } = useQuery({
     queryKey: QUERY_KEYS.categories.all,
@@ -103,8 +152,36 @@ const AllBillsScreen: React.FC = () => {
     [accounts],
   );
 
+  /** 当前筛选条件 → 原生查询参数（首屏与追加分页共用同一口径）。 */
+  const buildFilterParams = useCallback((): BillFilter => {
+    const params: BillFilter = {};
+    if (filter !== 'all') {
+      params.type = filter;
+      // 与 calculateMonthTotal / 行展示口径一致：收入筛选包含退款、
+      // 支出筛选包含手续费，否则筛选后的合计会凭空少掉这些记录。
+      params.includeAccountingEquivalents = true;
+    }
+
+    if (timeRange === 'month') {
+      const dateRange = getCurrentMonthRange();
+      params.startDate = dateRange.startDate;
+      params.endDate = dateRange.endDate;
+    } else if (timeRange === 'lastMonth') {
+      const dateRange = getLastMonthRange();
+      params.startDate = dateRange.startDate;
+      params.endDate = dateRange.endDate;
+    }
+    return params;
+  }, [filter, timeRange]);
+
+  /** 首屏 / 切换筛选 / 下拉刷新：只拉第 1 页并替换列表。 */
   const fetchBills = useCallback(
     async (isRefresh = false) => {
+      const seq = requestSeqRef.current + 1;
+      requestSeqRef.current = seq;
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+
       try {
         if (isRefresh) {
           setRefreshing(true);
@@ -112,61 +189,31 @@ const AllBillsScreen: React.FC = () => {
           setLoading(true);
         }
 
-        const params: BillFilter = {};
-        if (filter !== 'all') {
-          params.type = filter;
-          // 与 calculateMonthTotal / 行展示口径一致：收入筛选包含退款、
-          // 支出筛选包含手续费，否则筛选后的合计会凭空少掉这些记录。
-          params.includeAccountingEquivalents = true;
-        }
+        const response = await nativeData.getBills({
+          ...buildFilterParams(),
+          page: 1,
+          limit: PAGE_SIZE,
+        });
+        // 过期响应（期间又切换了筛选/刷新）直接丢弃
+        if (seq !== requestSeqRef.current) return;
 
-        if (timeRange === 'month') {
-          const dateRange = getCurrentMonthRange();
-          params.startDate = dateRange.startDate;
-          params.endDate = dateRange.endDate;
-        } else if (timeRange === 'lastMonth') {
-          const dateRange = getLastMonthRange();
-          params.startDate = dateRange.startDate;
-          params.endDate = dateRange.endDate;
-        }
-
-        const bills: Bill[] = [];
-        let page = 1;
-        let hasMore = true;
-        while (hasMore) {
-          const response = await nativeData.getBills({
-            ...params,
-            page,
-            limit: 100,
-          });
-          bills.push(...response.items);
-          hasMore = response.hasMore;
-          page += 1;
-        }
-        groupBillsByMonth(bills);
+        setBills(response.items);
+        setPage(1);
+        setHasMore(response.hasMore);
         setLoadError(null);
       } catch (error: any) {
+        if (seq !== requestSeqRef.current) return;
         setLoadError(error?.message || '加载账单失败');
-        showError(error.message || '加载账单失败');
+        showError(error?.message || '加载账单失败');
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
-    [filter, timeRange, showError],
+    [buildFilterParams, showError],
   );
-
-  const groupBillsByMonth = (billList: Bill[]) => {
-    const grouped: { [key: string]: Bill[] } = {};
-    billList.forEach(bill => {
-      const key = formatMonthDisplay(bill.occurredAt);
-      if (!grouped[key]) {
-        grouped[key] = [];
-      }
-      grouped[key].push(bill);
-    });
-    setGroupedBills(grouped);
-  };
 
   const calculateMonthTotal = useCallback((monthBills: Bill[]) => {
     // 口径与原生统计一致（BillDao.getSummary）：income/refund 计入、expense/fee 计出，
@@ -185,28 +232,149 @@ const AllBillsScreen: React.FC = () => {
     }, [fetchBills]),
   );
 
-  const handleBillPress = (bill: Bill) => {
-    navigation.navigate({
-      name: 'BillDetail',
-      params: { billId: bill.id },
-    } as never);
-  };
+  const handleBillPress = useCallback(
+    (bill: BillData) => {
+      navigation.navigate({
+        name: 'BillDetail',
+        params: { billId: bill.id },
+      } as never);
+    },
+    [navigation],
+  );
 
-  const handleRefresh = () => {
-    fetchBills(true);
-    refetchAccounts();
-  };
+  const handleRefresh = useCallback(() => {
+    void fetchBills(true);
+    void refetchAccounts();
+  }, [fetchBills, refetchAccounts]);
+
+  /** 追加下一页；按 bill.id 去重，防止后端分页边界重叠产生重复行。 */
+  const handleLoadMore = useCallback(async () => {
+    if (!hasMore || loading || refreshing || loadingMoreRef.current) return;
+
+    const seq = requestSeqRef.current;
+    const nextPage = page + 1;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+
+    try {
+      const response = await nativeData.getBills({
+        ...buildFilterParams(),
+        page: nextPage,
+        limit: PAGE_SIZE,
+      });
+      if (seq !== requestSeqRef.current) return;
+
+      setBills(prev => {
+        const seen = new Set(prev.map(bill => bill.id));
+        const merged = prev.slice();
+        response.items.forEach(item => {
+          if (!seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        });
+        return merged;
+      });
+      setPage(nextPage);
+      setHasMore(response.hasMore);
+      setLoadError(null);
+    } catch (error: any) {
+      if (seq !== requestSeqRef.current) return;
+      showError(error?.message || '加载更多账单失败');
+    } finally {
+      if (seq === requestSeqRef.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [
+    hasMore,
+    loading,
+    refreshing,
+    page,
+    buildFilterParams,
+    showError,
+  ]);
 
   /** 按月分组为 SectionList sections；月合计口径与原生统计一致 */
   const sections = useMemo(
     () =>
-      Object.entries(groupedBills).map(([month, monthBills]) => ({
+      Object.entries(groupBillsByMonth(bills)).map(([month, monthBills]) => ({
         title: month,
         total: calculateMonthTotal(monthBills),
-        data: monthBills,
+        data: monthBills.map<BillRow>(rawBill => {
+          const category = rawBill.categoryId
+            ? categoryById.get(rawBill.categoryId)
+            : undefined;
+          return {
+            bill: rawBill,
+            display: toBillDisplay(rawBill, category),
+            account: rawBill.accountId
+              ? accountById.get(rawBill.accountId)
+              : undefined,
+          };
+        }),
       })),
-    [groupedBills, calculateMonthTotal],
+    [bills, categoryById, accountById, calculateMonthTotal],
   );
+
+  const renderItem = useCallback(
+    ({ item }: { item: BillRow }) => (
+      <BillItem
+        bill={item.display}
+        account={item.account}
+        onPress={handleBillPress}
+      />
+    ),
+    [handleBillPress],
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: { title: string; total: number } }) => (
+      <View style={styles.monthHeader}>
+        <Text style={styles.monthTitle}>{section.title}</Text>
+        <Text
+          style={[
+            styles.monthTotal,
+            {
+              color:
+                section.total >= 0
+                  ? styles._colors.income
+                  : styles._colors.expense,
+            },
+          ]}
+        >
+          {formatCurrency(Math.abs(section.total))}
+        </Text>
+      </View>
+    ),
+    [styles],
+  );
+
+  const renderSectionFooter = useCallback(
+    () => <View style={styles.monthSection} />,
+    [styles],
+  );
+
+  const keyExtractor = useCallback(
+    (item: BillRow) => String(item.bill.id),
+    [],
+  );
+
+  const renderListFooter = useCallback(() => {
+    if (loadingMore) {
+      return (
+        <View style={styles.footerLoading}>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={styles.footerLoadingText}>加载更多...</Text>
+        </View>
+      );
+    }
+    if (bills.length > 0 && !hasMore) {
+      return <Text style={styles.footerEndText}>已加载全部账单</Text>;
+    }
+    return null;
+  }, [loadingMore, bills.length, hasMore, styles, colors.primary]);
 
   return (
     <View style={styles.container}>
@@ -296,7 +464,7 @@ const AllBillsScreen: React.FC = () => {
         </ScrollView>
       </View>
 
-      {/* 账单列表：SectionList 虚拟化，避免长账单 ScrollView+map 全量渲染 */}
+      {/* 账单列表：SectionList 虚拟化 + 滚动到底部增量分页 */}
       {loading && !refreshing ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={styles._colors.primary} />
@@ -306,63 +474,18 @@ const AllBillsScreen: React.FC = () => {
         <SectionList
           style={styles.scrollView}
           sections={sections}
-          keyExtractor={item => String(item.id)}
+          keyExtractor={keyExtractor}
           showsVerticalScrollIndicator={false}
           stickySectionHeadersEnabled={false}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.4}
+          ListFooterComponent={renderListFooter}
           refreshControl={
             <RefreshControl {...refreshControlProps} refreshing={refreshing} onRefresh={handleRefresh} />
           }
-          renderSectionHeader={({ section }) => (
-            <View style={styles.monthHeader}>
-              <Text style={styles.monthTitle}>{section.title}</Text>
-              <Text
-                style={[
-                  styles.monthTotal,
-                  {
-                    color:
-                      section.total >= 0
-                        ? styles._colors.income
-                        : styles._colors.expense,
-                  },
-                ]}
-              >
-                {formatCurrency(Math.abs(section.total))}
-              </Text>
-            </View>
-          )}
-          renderSectionFooter={() => <View style={styles.monthSection} />}
-          renderItem={({ item: rawBill }) => {
-            const category = rawBill.categoryId
-              ? categoryById.get(rawBill.categoryId)
-              : undefined;
-            const account = rawBill.accountId
-              ? accountById.get(rawBill.accountId)
-              : undefined;
-            const bill = {
-              ...rawBill,
-              merchant: rawBill.merchant || category?.name,
-            };
-
-            return (
-              <BillItem
-                bill={{
-                  id: bill.id.toString(),
-                  category:
-                    bill.merchant ||
-                    bill.productDescription ||
-                    formatPlatform(bill.platform) ||
-                    '未分类',
-                  amount: bill.amountMinor / 100,
-                  type: toBillItemType(bill.type),
-                  date: new Date(bill.occurredAt).toLocaleString('zh-CN'),
-                  description: bill.description,
-                  icon: category?.icon || '📝',
-                }}
-                account={account}
-                onPress={() => handleBillPress(rawBill)}
-              />
-            );
-          }}
+          renderSectionHeader={renderSectionHeader}
+          renderSectionFooter={renderSectionFooter}
+          renderItem={renderItem}
           ListEmptyComponent={
             loadError ? (
               // 失败态与空态分离：加载失败不能渲染成"暂无账单记录"
@@ -472,6 +595,26 @@ const createStyles = (colors: ThemeColors, shape: ThemeShape) => ({
       fontWeight: shape.isHogwarts ? undefined : '600',
       fontFamily: shape.isHogwarts ? HOGWARTS_FONTS.body : undefined,
       color: colors.textSecondary,
+    },
+    footerLoading: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      paddingVertical: spacing.lg,
+    },
+    footerLoadingText: {
+      fontSize: 13,
+      fontWeight: shape.isHogwarts ? undefined : '600',
+      fontFamily: shape.isHogwarts ? HOGWARTS_FONTS.body : undefined,
+      color: colors.textTertiary,
+    },
+    footerEndText: {
+      textAlign: 'center',
+      paddingVertical: spacing.lg,
+      fontSize: 12,
+      fontFamily: shape.isHogwarts ? HOGWARTS_FONTS.body : undefined,
+      color: colors.textTertiary,
     },
     emptyContainer: {
       flex: 1,

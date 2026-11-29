@@ -9,6 +9,8 @@
  * 5. 大号金额输入区，负债模式直观呈现「-¥」前缀与自动记负提示。
  */
 import React, { useContext, useEffect, useMemo, useState } from 'react';
+// 保留原生 Alert：本抽屉是 RN <Modal>，Android 上两个平级 RN Modal 会互相遮挡 z-order，
+// 系统原生 AlertDialog 始终浮于 Modal 之上，改用 useAlert 会把弹窗压在抽屉下面。
 import {
   Alert,
   KeyboardAvoidingView,

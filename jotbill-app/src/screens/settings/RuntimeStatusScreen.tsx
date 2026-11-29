@@ -1,17 +1,19 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, CheckCircle2, ChevronLeft, Database, FileText, Layers3, WalletCards } from 'lucide-react-native';
 import { nativeRuntime } from '../../native';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
 import { useStyles, useRefreshControlProps } from '../../hooks';
+import { useAlert } from '../../providers';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { typography } from '../../theme';
 
-const STATUS_QUERY_KEY = ['runtime-status'] as const;
+const STATUS_QUERY_KEY = QUERY_KEYS.runtimeStatus;
 
 function booleanText(value?: boolean): string {
   return value ? '已授权/已开启' : '未授权/未开启';
@@ -28,6 +30,7 @@ export default function RuntimeStatusScreen() {
   const navigation = useNavigation();
   const styles = useStyles(createStyles);
   const refreshControlProps = useRefreshControlProps();
+  const { alert } = useAlert();
   const [exporting, setExporting] = useState(false);
   const query = useQuery({
     queryKey: STATUS_QUERY_KEY,
@@ -43,7 +46,7 @@ export default function RuntimeStatusScreen() {
    * 弹窗不出现类问题（如门禁挂起/事件断流）靠此日志归因，见 DiagLogExporter。
    */
   const onExportDiagLog = useCallback(() => {
-    Alert.alert(
+    alert(
       '导出诊断日志',
       '将把运行日志打包并通过系统分享面板发送。日志包含金额等记账数据，不含密码（敏感页零提取）。',
       [
@@ -55,7 +58,7 @@ export default function RuntimeStatusScreen() {
             setExporting(true);
             try {
               const fileName = await nativeRuntime.exportDiagLog();
-              Alert.alert('导出完成', `已生成 ${fileName}，请在分享面板选择发送方式。`);
+              alert('导出完成', `已生成 ${fileName}，请在分享面板选择发送方式。`);
             } catch (error) {
               // reject(code, message) 在 JS 侧 Error 上 code 与 message 是两个独立
               // 属性（RN PromiseImpl 把 WritableMap Object.assign 到 error 上），
@@ -67,7 +70,7 @@ export default function RuntimeStatusScreen() {
                 : code === 'DIAG_EXPORT_NO_ACTIVITY'
                   ? '请在应用内重试（分享面板需要前台界面）。'
                   : `导出失败：${message ?? '未知错误'}`;
-              Alert.alert(code === 'DIAG_EXPORT_EMPTY' ? '暂无可导出' : '导出失败', friendly);
+              alert(code === 'DIAG_EXPORT_EMPTY' ? '暂无可导出' : '导出失败', friendly);
             } finally {
               setExporting(false);
             }
@@ -75,7 +78,7 @@ export default function RuntimeStatusScreen() {
         },
       ],
     );
-  }, [exporting]);
+  }, [alert, exporting]);
 
   const status = query.data;
   const rows = [

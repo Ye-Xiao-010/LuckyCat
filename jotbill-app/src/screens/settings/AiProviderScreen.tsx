@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Modal,
   ScrollView,
   StyleSheet,
@@ -19,74 +18,38 @@ import { borderRadius, borderWidth, shadow, spacing } from '../../theme/spacing'
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
 import { useStyles } from '../../hooks';
-import { GLM_MODEL_OPTIONS } from '../../types/ai';
+import { useAlert } from '../../providers';
+import { AI_PROVIDER_PRESETS, AI_PROVIDER_PRESET_LIST } from '../../types/ai';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { typography } from '../../theme';
 
-interface ProviderOption {
-  value: AiProvider;
-  label: string;
-  baseUrl: string;
-  models: string[];
-  supportsVision: boolean;
-}
-
-const PROVIDER_OPTIONS: ProviderOption[] = [
-  {
-    value: 'qwen',
-    label: '通义千问',
-    baseUrl: 'https://dashscope.aliyuncs.com',
-    models: ['qwen-plus', 'qwen-turbo', 'qwen-vl-plus'],
-    supportsVision: true,
-  },
-  {
-    value: 'glm',
-    label: '智谱 GLM',
-    baseUrl: 'https://open.bigmodel.cn',
-    models: GLM_MODEL_OPTIONS,
-    supportsVision: true,
-  },
-  {
-    value: 'siliconflow',
-    label: 'SiliconFlow',
-    baseUrl: 'https://api.siliconflow.cn',
-    models: ['Qwen/Qwen2.5-7B-Instruct', 'deepseek-ai/DeepSeek-V3'],
-    supportsVision: false,
-  },
-  {
-    value: 'custom',
-    label: '自定义服务商',
-    baseUrl: '',
-    models: [],
-    supportsVision: false,
-  },
-];
-
-const PROVIDER_QUERY_KEY = ['ai-providers'] as const;
+const PROVIDER_OPTIONS = AI_PROVIDER_PRESET_LIST;
 
 export default function AiProviderScreen() {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const styles = useStyles(createStyles);
+  const { alert } = useAlert();
   const [showForm, setShowForm] = useState(false);
   const [showModelPicker, setShowModelPicker] = useState(false);
   const [editingProvider, setEditingProvider] = useState<AiProviderConfig | null>(null);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState<AiProvider>('qwen');
-  const [model, setModel] = useState(PROVIDER_OPTIONS[0].models[0]);
+  const [model, setModel] = useState(AI_PROVIDER_PRESETS.qwen.defaultModel);
   const [apiKey, setApiKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState(PROVIDER_OPTIONS[0].baseUrl);
+  const [baseUrl, setBaseUrl] = useState(AI_PROVIDER_PRESETS.qwen.baseUrl);
   const [supportsVision, setSupportsVision] = useState(true);
   const [isDefault, setIsDefault] = useState(false);
 
   const providersQuery = useQuery({
-    queryKey: PROVIDER_QUERY_KEY,
+    queryKey: QUERY_KEYS.aiProviders,
     queryFn: () => nativeAi.getAiProviders(),
   });
 
   const refreshProviders = () => {
-    queryClient.invalidateQueries({ queryKey: PROVIDER_QUERY_KEY });
-    queryClient.invalidateQueries({ queryKey: ['runtime-status'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.aiProviders });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.runtimeStatus });
   };
 
   const saveMutation = useMutation({
@@ -96,25 +59,25 @@ export default function AiProviderScreen() {
       refreshProviders();
       closeForm();
     },
-    onError: (error: Error) => Alert.alert('保存失败', error.message),
+    onError: (error: Error) => alert('保存失败', error.message),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => nativeAi.deleteAiProvider(id),
     onSuccess: refreshProviders,
-    onError: (error: Error) => Alert.alert('删除失败', error.message),
+    onError: (error: Error) => alert('删除失败', error.message),
   });
 
   const defaultMutation = useMutation({
     mutationFn: (id: string) => nativeAi.setDefaultAiProvider(id),
     onSuccess: refreshProviders,
-    onError: (error: Error) => Alert.alert('设置失败', error.message),
+    onError: (error: Error) => alert('设置失败', error.message),
   });
 
   const testMutation = useMutation({
     mutationFn: (id: string) => nativeAi.testAiProvider(id),
-    onSuccess: (result) => Alert.alert(result.success ? '连接成功' : '连接失败', result.message),
-    onError: (error: Error) => Alert.alert('测试失败', error.message),
+    onSuccess: (result) => alert(result.success ? '连接成功' : '连接失败', result.message),
+    onError: (error: Error) => alert('测试失败', error.message),
   });
 
   const selectedProvider = PROVIDER_OPTIONS.find((option) => option.value === provider) ?? PROVIDER_OPTIONS[0];
@@ -126,9 +89,9 @@ export default function AiProviderScreen() {
     setEditingProvider(null);
     setName('');
     setProvider('qwen');
-    setModel(PROVIDER_OPTIONS[0].models[0]);
+    setModel(AI_PROVIDER_PRESETS.qwen.defaultModel);
     setApiKey('');
-    setBaseUrl(PROVIDER_OPTIONS[0].baseUrl);
+    setBaseUrl(AI_PROVIDER_PRESETS.qwen.baseUrl);
     setSupportsVision(true);
     setIsDefault((providersQuery.data ?? []).length === 0);
     setShowForm(true);
@@ -156,7 +119,7 @@ export default function AiProviderScreen() {
   const changeProvider = (value: AiProvider) => {
     const option = PROVIDER_OPTIONS.find((item) => item.value === value) ?? PROVIDER_OPTIONS[0];
     setProvider(value);
-    if (!editingProvider || value !== provider) setModel(option.models[0] ?? '');
+    if (!editingProvider || value !== provider) setModel(option.defaultModel);
     setBaseUrl(option.baseUrl);
     setSupportsVision(option.supportsVision);
     setShowModelPicker(false);
@@ -169,15 +132,15 @@ export default function AiProviderScreen() {
 
   const submitForm = () => {
     if (!name.trim() || !model.trim()) {
-      Alert.alert('提示', '请填写名称和模型');
+      alert('提示', '请填写名称和模型');
       return;
     }
     if (!editingProvider && !apiKey.trim()) {
-      Alert.alert('提示', '请输入 API Key');
+      alert('提示', '请输入 API Key');
       return;
     }
     if (provider === 'custom' && !baseUrl.trim()) {
-      Alert.alert('提示', '自定义服务商必须填写 API 地址');
+      alert('提示', '自定义服务商必须填写 API 地址');
       return;
     }
     const common = {
@@ -259,7 +222,7 @@ export default function AiProviderScreen() {
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.iconAction}
-                  onPress={() => Alert.alert('删除服务商', `确认删除「${config.name}」？`, [
+                  onPress={() => alert('删除服务商', `确认删除「${config.name}」？`, [
                     { text: '取消', style: 'cancel' },
                     { text: '删除', style: 'destructive', onPress: () => deleteMutation.mutate(config.id) },
                   ])}
@@ -283,16 +246,17 @@ export default function AiProviderScreen() {
               <View style={styles.providerOptions}>
                 {PROVIDER_OPTIONS.map((option) => (
                   <TouchableOpacity key={option.value} style={[styles.providerOption, provider === option.value && styles.providerOptionSelected]} onPress={() => changeProvider(option.value)}>
-                    <Text style={[styles.providerOptionText, provider === option.value && styles.providerOptionTextSelected]}>{option.label}</Text>
+                    <Text style={[styles.providerOptionText, provider === option.value && styles.providerOptionTextSelected]}>{option.name}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
+              <Text style={styles.providerDescription}>{selectedProvider.description}</Text>
               <Text style={styles.inputLabel}>API Key</Text>
               <TextInput
                 style={styles.input}
                 value={apiKey}
                 onChangeText={setApiKey}
-                placeholder={editingProvider ? '留空保持不变' : '请输入 API Key'}
+                placeholder={editingProvider ? '留空保持不变' : selectedProvider.apiKeyPlaceholder}
                 placeholderTextColor={styles._colors.textTertiary}
                 secureTextEntry
                 autoCapitalize="none"
@@ -521,6 +485,7 @@ const createStyles = (colors: ThemeColors, shape: ThemeShape) => ({
     },
     providerOptionText: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
     providerOptionTextSelected: { color: colors.primary },
+    providerDescription: { marginTop: spacing.xs, fontSize: 12, lineHeight: 17, color: colors.textSecondary },
     switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.md },
     switchText: { fontSize: 14, fontWeight: shape.isSoft ? '600' : '700', color: colors.textPrimary },
     modalActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },

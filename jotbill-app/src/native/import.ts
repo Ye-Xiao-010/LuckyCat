@@ -16,6 +16,14 @@ export type NativeImport = Pick<
   'inspectImport' | 'executeImport' | 'cancelImport' | 'undoImport' | 'getImportBatches'
 >;
 
+// 屏幕层统一从 src/native 取类型，避免跨出 app 目录引用 docs/types/Native。
+export type {
+  ImportBatch,
+  ImportExecutionResult,
+  ImportInspection,
+  UndoImportResult,
+} from '../../../docs/types/Native';
+
 interface RawBackupModule {
   inspectImport?: (filePath: string, password?: string | null, candidateFileName?: string | null) => Promise<string>;
   executeImport?: (filePath: string, password?: string | null, candidateFileName?: string | null) => Promise<string>;

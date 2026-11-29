@@ -16,6 +16,9 @@ import type {
 export type ExportFormat = 'csv';
 export type ExportResult = NativeExportResult;
 
+// 屏幕层统一从 src/native 取类型，避免跨出 app 目录引用 docs/types/Native。
+export type { BackupSummary, RestorePreview } from '../../../docs/types/Native';
+
 interface RawBackupModule {
   createBackup?: (optionsJson: string) => Promise<string>;
   restoreBackup?: (filePath: string) => Promise<string>;

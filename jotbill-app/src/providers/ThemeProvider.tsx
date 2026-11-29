@@ -248,36 +248,60 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [isHogwarts, hogwartsSfxEnabled],
   );
 
+  // Context value 必须 memo：否则 Provider 任意一次重渲染都会生成新对象，
+  // 导致全 App 所有 useTheme/useStyles 消费者（几乎每个组件）全部重渲染，
+  // 即使 colors/shape/fonts 与所有 setter 的引用都没变。
+  const contextValue = useMemo<ThemeContextType>(
+    () => ({
+      themeMode,
+      isDark,
+      themeName,
+      styleVariant,
+      isSoft,
+      isHogwarts,
+      hogwartsHouse,
+      hogwartsSfxEnabled,
+      hogwartsDynamicIconEnabled,
+      shape,
+      fonts,
+      colors,
+      setThemeMode,
+      toggleTheme,
+      setThemeName,
+      setHogwartsHouse,
+      setHogwartsSfxEnabled,
+      setHogwartsDynamicIconEnabled,
+      playMagicSound,
+    }),
+    [
+      themeMode,
+      isDark,
+      themeName,
+      styleVariant,
+      isSoft,
+      isHogwarts,
+      hogwartsHouse,
+      hogwartsSfxEnabled,
+      hogwartsDynamicIconEnabled,
+      shape,
+      fonts,
+      colors,
+      setThemeMode,
+      toggleTheme,
+      setThemeName,
+      setHogwartsHouse,
+      setHogwartsSfxEnabled,
+      setHogwartsDynamicIconEnabled,
+      playMagicSound,
+    ],
+  );
+
   if (!isLoaded) {
     return null;
   }
 
   return (
-    <ThemeContext.Provider
-      value={{
-        themeMode,
-        isDark,
-        themeName,
-        styleVariant,
-        isSoft,
-        isHogwarts,
-        hogwartsHouse,
-        hogwartsSfxEnabled,
-        hogwartsDynamicIconEnabled,
-        shape,
-        fonts,
-        colors,
-        setThemeMode,
-        toggleTheme,
-        setThemeName,
-        setHogwartsHouse,
-        setHogwartsSfxEnabled,
-        setHogwartsDynamicIconEnabled,
-        playMagicSound,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>
   );
 }
 

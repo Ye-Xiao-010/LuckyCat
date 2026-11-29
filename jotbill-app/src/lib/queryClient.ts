@@ -34,10 +34,10 @@ export const GC_TIME = {
 export const QUERY_KEYS = {
   // 首页相关
   dashboard: (month: string) => ['dashboard', month] as const,
+  dashboardAll: ['dashboard'] as const,
 
-  // 统计相关
-  statistics: (startDate: string, endDate: string) =>
-    ['statistics', startDate, endDate] as const,
+  // 统计相关：查询入口已收敛到首页/网格，保留历史前缀供批量失效
+  statisticsAll: ['statistics'] as const,
 
   // 账单相关
   bills: {
@@ -52,20 +52,32 @@ export const QUERY_KEYS = {
     byType: (type: 'income' | 'expense') => ['categories', type] as const,
   },
 
-  // 资产 Tab
+  // 账户与资产
+  accounts: ['accounts'] as const,
   accountsBalance: ['accounts', 'balance'] as const,
   accountsList: ['accounts', 'list'] as const,
+  netWorth: ['net-worth'] as const,
+  totalAssetsAll: ['total-assets'] as const,
   assetTrend: (year: number) => ['asset-trend', year] as const,
+  assetTrendAll: ['asset-trend'] as const,
+  balanceReconcileWarnings: ['balance-reconcile-warnings'] as const,
 
   // 收支网格
   dailyGrid: (year: number, month: number) =>
     ['daily-grid', year, month] as const,
+  dailyGridAll: ['daily-grid'] as const,
   dailyBills: (date: string) =>
     ['daily-bills', date] as const,
+  dailyBillsAll: ['daily-bills'] as const,
   monthlyGrid: (year: number) =>
     ['monthly-grid', year] as const,
+  monthlyGridAll: ['monthly-grid'] as const,
   yearlyGrid: (startYear: number, endYear: number) =>
     ['yearly-grid', startYear, endYear] as const,
+  yearlyGridAll: ['yearly-grid'] as const,
+
+  // 报表分类下钻（父分类上卷明细）
+  softReportCategoryDrill: ['soft-report-category-drill'] as const,
 
   // 预算
   budgets: ['budgets'] as const,
@@ -73,6 +85,11 @@ export const QUERY_KEYS = {
 
   // 财务目标
   financialGoals: ['financial-goals'] as const,
+
+  // 设置类
+  rules: ['rules'] as const,
+  aiProviders: ['ai-providers'] as const,
+  runtimeStatus: ['runtime-status'] as const,
 
   // 识别链路相关
   recognition: {
@@ -143,19 +160,19 @@ export const invalidateCache = {
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.bills.all });
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.budgetProgress });
     // 同时使首页和统计数据失效，因为它们依赖账单数据
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    queryClient.invalidateQueries({ queryKey: ['statistics'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.statisticsAll });
     // 使收支网格数据失效
-    queryClient.invalidateQueries({ queryKey: ['daily-grid'] });
-    queryClient.invalidateQueries({ queryKey: ['daily-bills'] });
-    queryClient.invalidateQueries({ queryKey: ['monthly-grid'] });
-    queryClient.invalidateQueries({ queryKey: ['yearly-grid'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dailyGridAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dailyBillsAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.monthlyGridAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.yearlyGridAll });
     // 报表分类下钻（父分类上卷明细）：改删账单后已展开的下钻列表必须同步
-    queryClient.invalidateQueries({ queryKey: ['soft-report-category-drill'] });
-    queryClient.invalidateQueries({ queryKey: ['asset-trend'] });
-    queryClient.invalidateQueries({ queryKey: ['total-assets'] });
-    queryClient.invalidateQueries({ queryKey: ['net-worth'] });
-    queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.softReportCategoryDrill });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.assetTrendAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.totalAssetsAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.netWorth });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.accounts });
   },
 
   /** 使识别链路的待确认、状态和支付证据查询保持同步。 */
@@ -169,14 +186,7 @@ export const invalidateCache = {
    * 使首页数据失效
    */
   dashboard: () => {
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-  },
-
-  /**
-   * 使统计数据失效
-   */
-  statistics: () => {
-    queryClient.invalidateQueries({ queryKey: ['statistics'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardAll });
   },
 
   /**
@@ -187,15 +197,15 @@ export const invalidateCache = {
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.categories.all });
     // 分类改名/改图标/改父子关系后，日视图明细、网格与首页/报表排行都缓存了
     // 旧的分类名称与层级，必须一并失效，否则要等各自的 staleTime 到期才更新。
-    queryClient.invalidateQueries({ queryKey: ['daily-bills'] });
-    queryClient.invalidateQueries({ queryKey: ['daily-grid'] });
-    queryClient.invalidateQueries({ queryKey: ['monthly-grid'] });
-    queryClient.invalidateQueries({ queryKey: ['yearly-grid'] });
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    queryClient.invalidateQueries({ queryKey: ['soft-report-category-drill'] });
-    queryClient.invalidateQueries({ queryKey: ['asset-trend'] });
-    queryClient.invalidateQueries({ queryKey: ['total-assets'] });
-    queryClient.invalidateQueries({ queryKey: ['statistics'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dailyBillsAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dailyGridAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.monthlyGridAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.yearlyGridAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.softReportCategoryDrill });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.assetTrendAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.totalAssetsAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.statisticsAll });
   },
 
   /**
@@ -204,7 +214,7 @@ export const invalidateCache = {
   budgets: () => {
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.budgets });
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.budgetProgress });
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardAll });
   },
 
   /**
@@ -212,7 +222,7 @@ export const invalidateCache = {
    */
   financialGoals: () => {
     queryClient.invalidateQueries({ queryKey: QUERY_KEYS.financialGoals });
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboardAll });
   },
 
   /**

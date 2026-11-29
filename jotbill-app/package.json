@@ -39,8 +39,6 @@
     "@sentry/react-native": "^7.10.0",
     "@tanstack/react-query": "^5.90.19",
     "lucide-react-native": "^0.563.0",
-    "mobx": "^6.15.0",
-    "mobx-react-lite": "^4.1.1",
     "react": "19.1.0",
     "react-native": "0.81.4",
     "react-native-audio-recorder-player": "^4.5.0",

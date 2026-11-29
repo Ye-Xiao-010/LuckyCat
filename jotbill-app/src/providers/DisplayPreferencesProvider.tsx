@@ -10,6 +10,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -69,10 +70,14 @@ export function DisplayPreferencesProvider({
     });
   }, []);
 
+  // 避免 Provider 重渲染时生成新的 value 对象，触发所有偏好消费者重渲染
+  const contextValue = useMemo(
+    () => ({ showDashboardBudget, setShowDashboardBudget, isLoaded }),
+    [showDashboardBudget, setShowDashboardBudget, isLoaded],
+  );
+
   return (
-    <DisplayPreferencesContext.Provider
-      value={{ showDashboardBudget, setShowDashboardBudget, isLoaded }}
-    >
+    <DisplayPreferencesContext.Provider value={contextValue}>
       {children}
     </DisplayPreferencesContext.Provider>
   );

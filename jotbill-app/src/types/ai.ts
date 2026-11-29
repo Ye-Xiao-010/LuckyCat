@@ -152,41 +152,67 @@ export interface StreamCallbacks {
   onError?: (data: { message: string }) => void;
 }
 
-// 服务商预设配置
-export interface ProviderPreset {
+/** 服务商预设配置：UI 表单与模型列表的唯一真源。 */
+export interface AiProviderPreset {
+  value: AIProvider;
+  /** 展示名称 */
   name: string;
-  defaultUrl: string;
+  /** 表单内的一句话说明 */
+  description: string;
+  /** 默认 API 地址 */
+  baseUrl: string;
+  /** 切换服务商时优先选中的模型 */
+  defaultModel: string;
+  /** 可选模型列表；为空时表单允许手填模型名（自定义服务商） */
   models: string[];
   supportsVision: boolean;
+  /** API Key 输入框占位文案 */
+  apiKeyPlaceholder: string;
 }
 
-// 服务商预设
-export const AI_PROVIDERS: Record<AIProvider, ProviderPreset> = {
+// 各类服务商预设（与原生 AiModule/AiEndpointResolver 支持的四家保持一致）
+export const AI_PROVIDER_PRESETS: Record<AIProvider, AiProviderPreset> = {
   qwen: {
+    value: 'qwen',
     name: '通义千问',
-    defaultUrl: 'https://dashscope.aliyuncs.com',
-    models: ['qwen-turbo', 'qwen-plus', 'qwen-max', 'qwen-vl-plus'],
+    description: '阿里云百炼 DashScope，视觉模型可识别账单截图',
+    baseUrl: 'https://dashscope.aliyuncs.com',
+    defaultModel: 'qwen-plus',
+    models: ['qwen-plus', 'qwen-turbo', 'qwen-max', 'qwen-vl-plus'],
     supportsVision: true,
+    apiKeyPlaceholder: '请输入 DashScope API Key',
   },
   glm: {
+    value: 'glm',
     name: '智谱 GLM',
-    defaultUrl: 'https://open.bigmodel.cn',
+    description: '智谱开放平台，GLM 视觉模型可识别账单截图',
+    baseUrl: 'https://open.bigmodel.cn',
+    defaultModel: GLM_DEFAULT_MODEL,
     models: GLM_MODEL_OPTIONS,
     supportsVision: true,
+    apiKeyPlaceholder: '请输入智谱 API Key',
   },
   siliconflow: {
+    value: 'siliconflow',
     name: 'SiliconFlow',
-    defaultUrl: 'https://api.siliconflow.cn',
+    description: '硅基流动模型聚合平台，可选开源推理模型',
+    baseUrl: 'https://api.siliconflow.cn',
+    defaultModel: 'Qwen/Qwen2.5-7B-Instruct',
     models: ['Qwen/Qwen2.5-7B-Instruct', 'deepseek-ai/DeepSeek-V3'],
     supportsVision: false,
+    apiKeyPlaceholder: '请输入 SiliconFlow API Key',
   },
   custom: {
+    value: 'custom',
     name: '自定义服务商',
-    defaultUrl: '',
+    description: '兼容 OpenAI 协议的任意服务地址，模型名需手填',
+    baseUrl: '',
+    defaultModel: '',
     models: [],
     supportsVision: false,
+    apiKeyPlaceholder: '请输入服务商 API Key',
   },
 };
 
-// getProviderIcon 已移除，请使用 ProviderIcon 组件代替
-// import { ProviderIcon } from '../components/icons/AIProviderIcons';
+/** 按记录声明顺序排列的预设列表，供表单选择器直接渲染。 */
+export const AI_PROVIDER_PRESET_LIST: AiProviderPreset[] = Object.values(AI_PROVIDER_PRESETS);

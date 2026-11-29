@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,18 +21,19 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react-native';
-import { nativeImport } from '../../native';
-import type {
-  ImportBatch,
-  ImportExecutionResult,
-  ImportInspection,
-  TransactionType,
-} from '../../../../docs/types/Native';
-import { invalidateCache } from '../../lib/queryClient';
+import {
+  nativeImport,
+  type ImportBatch,
+  type ImportExecutionResult,
+  type ImportInspection,
+  type TransactionType,
+} from '../../native';
+import { invalidateCache, QUERY_KEYS } from '../../lib/queryClient';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
 import { useStyles } from '../../hooks';
+import { useAlert } from '../../providers';
 
 type Phase = 'entry' | 'inspecting' | 'candidate' | 'password' | 'preview' | 'executing' | 'result';
 
@@ -85,6 +85,7 @@ export default function ImportScreen() {
   const navigation = useNavigation();
   const queryClient = useQueryClient();
   const styles = useStyles(createStyles);
+  const { alert } = useAlert();
   const [phase, setPhase] = useState<Phase>('entry');
   const [busy, setBusy] = useState(false);
   const [inspection, setInspection] = useState<ImportInspection | null>(null);
@@ -163,7 +164,7 @@ export default function ImportScreen() {
   const confirmExecution = () => {
     if (!inspection) return;
     if (inspection.duplicateFile) {
-      Alert.alert(
+      alert(
         '重复文件',
         '该文件内容哈希已经导入过。默认阻止执行；如确认是改名后的同一文件仍要导入，请点击“仍要导入”。',
         [
@@ -189,7 +190,7 @@ export default function ImportScreen() {
       );
       setExecution(result);
       invalidateCache.bills();
-      void queryClient.refetchQueries({ queryKey: ['accounts'] });
+      void queryClient.refetchQueries({ queryKey: QUERY_KEYS.accounts });
       await loadBatches();
       setPhase('result');
     } catch (executeError) {
@@ -218,7 +219,7 @@ export default function ImportScreen() {
   };
 
   const confirmUndo = (batch: ImportBatch) => {
-    Alert.alert(
+    alert(
       '撤销导入',
       `将撤销最近批次 ${batch.id.slice(0, 12)}… 新建的账单与合并更新；已被你编辑过的记录会保留并列入清单。`,
       [
@@ -238,7 +239,7 @@ export default function ImportScreen() {
       const protectedText = result.protectedRecords.length > 0
         ? `；${countText(result.protectedRecords.length)} 条受保护记录未自动处理`
         : '';
-      Alert.alert(
+      alert(
         result.status === 'UNDONE' ? '撤销完成' : '部分撤销',
         `已删除 ${countText(result.deletedCount)} 条、回滚 ${countText(result.rollbackCount)} 条、清理待确认 ${countText(result.pendingDeletedCount)} 条${protectedText}。`,
       );
