@@ -177,7 +177,7 @@
 
 全量：`./gradlew.bat :app:testDebugUnitTest`（基线 385 tests / 0 failures，2026-11-06 起）。
 
-> 补充：①行为红线的**负向断言清单**（"不创建会话/无 `ensureSession` 日志"等通过判定）见 `docs/qa/golden-path-regression.md`，比本节更细；②排查金额解析可看 **`AmountDiag` 采样日志**（token / dropped 计数），出处 `docs/FIX_TASK_2026-09-29_attribution_pending_dup.md`。
+> 补充：①行为红线的**负向断言清单**（"不创建会话/无 `ensureSession` 日志"等通过判定）原见 `docs/qa/golden-path-regression.md`（🗑 2026-12-02 已随 `docs/qa/` 删除，`git log --all -- docs/qa/golden-path-regression.md` 可追溯），比本节更细；②排查金额解析可看 **`AmountDiag` 采样日志**（token / dropped 计数），出处 `docs/FIX_TASK_2026-09-29_attribution_pending_dup.md`。
 
 ## 附录 A：典型场景走查（改动合并/落点逻辑时逐条对照）
 

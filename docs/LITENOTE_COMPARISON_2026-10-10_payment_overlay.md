@@ -10,7 +10,7 @@
 > | 上游 | <https://github.com/GystuG/LiteNote>（MIT，默认分支 `main`） |
 > | 取证方式 | GitHub API + `raw.githubusercontent.com` 逐文件抓取**上游源码全文**（非本地副本，本仓库无 LiteNote 移动端源码） |
 > | 本仓库分支 | `feat/lean-version` @ `HEAD 4eb89a5` |
-> | 关联问题 | [`ISSUE_2026-10-10_lean_payment_overlay_popup_timing.md`](./ISSUE_2026-10-10_lean_payment_overlay_popup_timing.md) |
+> | 关联问题 | `ISSUE_2026-10-10_lean_payment_overlay_popup_timing.md`（🗑 2026-12-02 已删，`git log --all -- <文件名>` 可追溯） |
 > | 标记 | 🔴 架构级结论 · ⚖️ 需用户裁定 |
 
 ---
@@ -347,7 +347,7 @@ const subscription = eventEmitter.addListener('onBillCreated', () => {
 ## 七、⚠️ 关键约束：这条路在我们的主场景下走不通
 
 JotBill 自己的实测已把这条路证伪
-（[`qa/payment-notification-effectiveness-2026-09-10.md`](./qa/payment-notification-effectiveness-2026-09-10.md)）：
+（`qa/payment-notification-effectiveness-2026-09-10.md`，🗑 2026-12-02 已删，`git log --all -- docs/qa/<文件名>` 可追溯）：
 
 | appName | 整段真机日志（583,459 行，含一笔 ¥55.00 真实支付）中的通知投递数 |
 |---|---|

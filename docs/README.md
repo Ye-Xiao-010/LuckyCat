@@ -35,17 +35,15 @@
 ## 三、历史与过程（取证用，不引导开发）
 
 ### 历史取证（保留证据价值，结论可能已过时——先查状态头与 ⚠️ 加注）
-`CODE_REVIEW_BY_FEATURE_2026-09-06.md`、`CODE_REVIEW_LEAN_2026-10-24.md`（⚠️"通知停用"已失效）、`CONFLICTS_2026-09-10.md`、`RECONCILIATION_2026-09-11.md`、`DESIGN_REVIEW_2026-09-13.md`、`IMPL_READINESS_RISKS_2026-09-15.md`、`DOC_VERIFICATION_2026-09-13.md`、`ISSUE_REGISTER_2026-09-11.md`、`SCHEME_INVENTORY_2026-09-10.md`、`PROGRESS_REVIEW_2026-09-28.md`、`PROJECT_PROGRESS_REVIEW_2026-09-03.md`、`ISSUE_2026-10-10_lean_payment_overlay_popup_timing.md`
+`DESIGN_REVIEW_2026-09-13.md`、`IMPL_READINESS_RISKS_2026-09-15.md`、`ISSUE_REGISTER_2026-09-11.md`（均被必读文档正文引用为裁定出处，勿删）
 
-### 过程记录（🗑 纯工作痕迹，无规格价值）
-`PROMPT_BATCH1_DEADCODE_CLEANUP.md`、`PROMPT_HANDOFF_2026-09-29_attribution_fix.md`、`INCIDENT_2026-09-15_git_corruption.md`、`worklog/`（4 份）、`diagrams/version-b-business-flows-2026-09-13.md`（图，时代描述已过时）
+> 2026-12-02 清理：以下过程文档已删除，如需追溯可从 git 历史恢复：`CODE_REVIEW_BY_FEATURE_2026-09-06.md`、`CODE_REVIEW_LEAN_2026-10-24.md`、`CONFLICTS_2026-09-10.md`、`RECONCILIATION_2026-09-11.md`、`DOC_VERIFICATION_2026-09-13.md`、`SCHEME_INVENTORY_2026-09-10.md`、`PROGRESS_REVIEW_2026-09-28.md`、`PROJECT_PROGRESS_REVIEW_2026-09-03.md`、`ISSUE_2026-10-10_lean_payment_overlay_popup_timing.md`、`PROMPT_BATCH1_DEADCODE_CLEANUP.md`、`PROMPT_HANDOFF_2026-09-29_attribution_fix.md`、`INCIDENT_2026-09-15_git_corruption.md`、`worklog/`（5 份）、`diagrams/version-b-business-flows-2026-09-13.md`。
 
-### 归档（`archive/`）
-[`archive/NEW_PROJECT_KICKOFF.md`](./archive/NEW_PROJECT_KICKOFF.md)（旧版主设计）、[`archive/LITENOTE_AI_PAYMENT_DESIGN.md`](./archive/LITENOTE_AI_PAYMENT_DESIGN.md)（上游设计参考）
+### 归档（`archive/`）—— 🗑 2026-12-02 已删除
+原含 `archive/NEW_PROJECT_KICKOFF.md`（旧版主设计）、`archive/LITENOTE_AI_PAYMENT_DESIGN.md`（上游设计参考），现可从 `git log --all -- docs/archive/<文件名>` 追溯。
 
-### QA 原始证据（`qa/`，只增不改、禁止移动）
-- 验收 / 证据索引：~~[`qa/lean-version-acceptance.md`](./qa/lean-version-acceptance.md)（⚠️ L6 通知兜底验收待更新）~~ ⚠️ 2026-11-05 加注：该验收文档已按用户拍板删除（20 笔真机验收不做），链接失效。、[`qa/golden-path-regression.md`](./qa/golden-path-regression.md)、[`qa/lean-user-scenarios.md`](./qa/lean-user-scenarios.md)、[`qa/PHASE2_ACCEPTANCE_REPORT.md`](./qa/PHASE2_ACCEPTANCE_REPORT.md)、[`qa/phase6/T9_ACCEPTANCE_REPORT.md`](./qa/phase6/T9_ACCEPTANCE_REPORT.md)、[`qa/import-samples/README_EVIDENCE_INDEX.md`](./qa/import-samples/README_EVIDENCE_INDEX.md)
-- 行为契约 / 真机证据：[`qa/checkout-recognition-verification.md`](./qa/checkout-recognition-verification.md)、[`qa/checkout-automatic-capture-review.md`](./qa/checkout-automatic-capture-review.md)、[`qa/checkout-manual-capture-priority-fix.md`](./qa/checkout-manual-capture-priority-fix.md)、[`qa/payment-notification-effectiveness-2026-09-10.md`](./qa/payment-notification-effectiveness-2026-09-10.md)、[`qa/lean-vs-litenote-comparison.md`](./qa/lean-vs-litenote-comparison.md)、[`qa/pending-reminder-logs.md`](./qa/pending-reminder-logs.md)、`qa/PHASE3_TASK_BREAKDOWN.md`、`qa/PHASE4_CONTRACT_CHANGE_NOTES.md`、`qa/phase7/`（5 份，含断链的 `../../../docs/` 历史链接）、`qa/import-samples/`（导入数据样本）
+### QA 原始证据（`qa/`）—— 🗑 2026-12-02 已按用户要求整体删除
+> 以下 `qa/` 下全部验收报告、行为契约、真机 logcat 证据已于 2026-12-02 从仓库删除（`git log --all -- docs/qa/<文件名>` 可追溯）。原清单：验收/证据索引（`golden-path-regression.md`、`lean-user-scenarios.md`、`PHASE2_ACCEPTANCE_REPORT.md`、`phase6/T9_ACCEPTANCE_REPORT.md`、`import-samples/README_EVIDENCE_INDEX.md`）；行为契约/真机证据（`checkout-*.md`、`payment-notification-effectiveness-2026-09-10.md`、`lean-vs-litenote-comparison.md`、`pending-reminder-logs.md`、`PHASE3_TASK_BREAKDOWN.md`、`PHASE4_CONTRACT_CHANGE_NOTES.md`、`phase7/`、`import-samples/`）。
 
 ## 四、维护约定
 

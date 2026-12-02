@@ -48,6 +48,7 @@ coverage/
 .gradle-build-home-*/
 .gradle-project-cache-*/
 .workbuddy/
+.workbuddy-ai/
 .serena/
 /ui*.xml
 /tmp-*.xml

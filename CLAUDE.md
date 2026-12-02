@@ -134,7 +134,7 @@ cd jotbill-app/android
 ## 六、文档写作约定
 
 - 历史文档「**加注不覆盖**」：用 `~~删除线~~` + ⚠️ 指向新裁定，**不删原文**（保留取证价值）。
-- `docs/qa/device/`、`docs/qa/batch*/device/` 等原始证据目录**只增不改**。
+- ~~`docs/qa/device/`、`docs/qa/batch*/device/` 等原始证据目录**只增不改**。~~ 🗑 2026-12-02：`docs/qa/` 已整体删除（`git log --all -- docs/qa/<文件名>` 可追溯）。
 - 裁定流转：先落 `CONFLICT_REVIEW_SESSION` → `DECISIONS.md`（正典）→ `NEW_PROJECT_KICKOFF_V2.md`（设计规格）→ `IMPL_PLAN_VERSION_B`（实施）。
 - **不要将自己推断的内容写成"裁定"** —— 推断必须显式标注（本项目已有先例：`IMPL_PLAN` §8 中 8.2 / 8.4 标注为"推断"，未写入 `DECISIONS.md`）。
 
