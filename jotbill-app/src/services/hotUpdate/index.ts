@@ -10,12 +10,20 @@ import { downloadUpdateFile, getSafeUpdateUrl } from '../update/client';
 import bundleMeta from '../../../bundle-version.json';
 import packageJson from '../../../package.json';
 
-const HotUpdate = NativeModules.HotUpdate as {
+interface HotUpdateNativeModule {
   applyPreparedBundle?: () => Promise<boolean>;
   clearHotUpdate?: () => Promise<boolean>;
   markBundleApplied?: () => void;
   reload?: () => void;
-} | undefined;
+  /** 原生 getConstants() 暴露的真实 APK 版本号（BuildConfig.VERSION_NAME）。 */
+  nativeVersionName?: string;
+  nativeVersionCode?: number;
+}
+
+/** 每次动态读取，避免模块顶层缓存导致测试或原生常量更新后读到旧值。 */
+function getHotUpdateModule(): HotUpdateNativeModule | undefined {
+  return NativeModules.HotUpdate as HotUpdateNativeModule | undefined;
+}
 
 // 临时目录只用于下载和解压，正式目录由原生模块一次性替换。
 const TEMP_DIR = `${RNFS.DocumentDirectoryPath}/hot_update_temp`;
@@ -57,10 +65,65 @@ export function getCurrentBundleVersion(): number {
 }
 
 /**
- * 获取当前原生版本号
+ * 获取当前原生版本号。
+ * 优先使用编译进 APK 的原生常量（BuildConfig.VERSION_NAME），不再盲信可能
+ * 被热更改写的 package.json；原生常量不可用或为空时才回退 package.json。
  */
 export function getNativeVersion(): string {
+  const nativeVersionName = getHotUpdateModule()?.nativeVersionName;
+  if (typeof nativeVersionName === 'string' && nativeVersionName.trim().length > 0) {
+    return nativeVersionName.trim();
+  }
   return packageJson.version;
+}
+
+/**
+ * 将 major.minor.patch 版本字符串编码为原生版本号（major * 10000 + minor * 100 + patch）。
+ * 允许 -rc 之类的后缀（取主段），非法输入返回 null。
+ */
+export function versionToNativeCode(version: string): number | null {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:[-+][0-9A-Za-z.+-]*)?$/.exec(version.trim());
+  if (!match) {
+    return null;
+  }
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  if (
+    !Number.isSafeInteger(major) ||
+    !Number.isSafeInteger(minor) ||
+    !Number.isSafeInteger(patch)
+  ) {
+    return null;
+  }
+  return major * 10000 + minor * 100 + patch;
+}
+
+/**
+ * 判断 bundle 是否与当前原生版本兼容。
+ * 服务端未提供任何边界（undefined/null）时视为兼容，以支持旧服务端。
+ */
+export function isBundleCompatibleWithNativeVersion(
+  bundle: Pick<HotUpdateBundleInfo, 'minNativeCode' | 'maxNativeCode'>,
+  nativeVersion: string,
+): boolean {
+  const hasMin = typeof bundle.minNativeCode === 'number';
+  const hasMax = typeof bundle.maxNativeCode === 'number';
+  if (!hasMin && !hasMax) {
+    return true;
+  }
+
+  const nativeCode = versionToNativeCode(nativeVersion);
+  if (nativeCode === null) {
+    return false;
+  }
+  if (hasMin && nativeCode < (bundle.minNativeCode as number)) {
+    return false;
+  }
+  if (hasMax && nativeCode > (bundle.maxNativeCode as number)) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -82,7 +145,7 @@ async function ensureDir(dir: string): Promise<void> {
 
 /** 由原生模块在同一文件系统内替换目录，失败时保留旧 bundle。 */
 async function applyPreparedBundle(): Promise<void> {
-  const apply = HotUpdate?.applyPreparedBundle;
+  const apply = getHotUpdateModule()?.applyPreparedBundle;
   if (typeof apply !== 'function') {
     throw new Error('当前版本不支持热更新原子替换');
   }
@@ -127,6 +190,19 @@ export async function checkForUpdate(): Promise<{
   const bundleVersion = getCurrentBundleVersion();
 
   const result = await hotUpdateApi.checkUpdate(nativeVersion, bundleVersion);
+  if (
+    result.hasUpdate &&
+    result.bundle &&
+    !isBundleCompatibleWithNativeVersion(result.bundle, nativeVersion)
+  ) {
+    console.warn(
+      '[HotUpdate] 服务端返回的 bundle 与当前 APK 版本不兼容，已拒绝:',
+      `nativeVersion=${nativeVersion}`,
+      `minNativeCode=${result.bundle.minNativeCode ?? '未限制'}`,
+      `maxNativeCode=${result.bundle.maxNativeCode ?? '未限制'}`,
+    );
+    return { hasUpdate: false };
+  }
   if (result.bundle) {
     getSafeUpdateUrl(result.bundle.downloadUrl);
     if (result.bundle.patchAvailable && result.bundle.patchUrl) {
@@ -165,7 +241,7 @@ export function clearHotUpdate(): Promise<boolean> {
   }
 
   const operation = enqueueExclusive(async () => {
-    const clear = HotUpdate?.clearHotUpdate;
+    const clear = getHotUpdateModule()?.clearHotUpdate;
     if (typeof clear !== 'function') {
       throw new Error('当前版本不支持清理热更新');
     }
@@ -185,6 +261,18 @@ async function runDownloadAndApplyUpdate(
   bundle: HotUpdateBundleInfo,
   onProgress?: (progress: number) => void,
 ): Promise<boolean> {
+  // 本地门禁：即使调用方绕过 checkForUpdate 直接下载，也要拒绝不兼容的包。
+  const nativeVersion = getNativeVersion();
+  if (!isBundleCompatibleWithNativeVersion(bundle, nativeVersion)) {
+    console.error(
+      '[HotUpdate] bundle 与当前 APK 版本不兼容，拒绝下载:',
+      `nativeVersion=${nativeVersion}`,
+      `minNativeCode=${bundle.minNativeCode ?? '未限制'}`,
+      `maxNativeCode=${bundle.maxNativeCode ?? '未限制'}`,
+    );
+    return false;
+  }
+
   try {
     await cleanDir(TEMP_DIR);
     await ensureDir(TEMP_DIR);
@@ -204,13 +292,12 @@ async function runDownloadAndApplyUpdate(
     }
 
     if (success) {
-      // 标记 bundle 已成功应用
-      if (HotUpdate?.markBundleApplied) {
-        HotUpdate.markBundleApplied();
-      }
+      // 不要在这里调用 markBundleApplied：此时新 bundle 尚未加载验证，提前清零
+      // 会削弱原生 crash_count >= 2 的自动回滚保护。唯一复位点是 App.tsx 在
+      // 新 bundle 真正挂载成功后调用的 markBundleLoaded()。
 
       // 强制更新则立即 reload（先取出方法引用，避免闭包内可选调用报错）
-      const reload = HotUpdate?.reload;
+      const reload = getHotUpdateModule()?.reload;
       if (bundle.forceUpdate && reload) {
         console.log('[HotUpdate] 强制更新，重新加载...');
         // 延迟一点确保文件写入完成
@@ -295,8 +382,9 @@ async function downloadAndApplyPatch(
  * 启动时标记 bundle 加载成功
  */
 export function markBundleLoaded(): void {
-  if (Platform.OS === 'android' && HotUpdate?.markBundleApplied) {
-    HotUpdate.markBundleApplied();
+  const hotUpdateModule = getHotUpdateModule();
+  if (Platform.OS === 'android' && hotUpdateModule?.markBundleApplied) {
+    hotUpdateModule.markBundleApplied();
     console.log('[HotUpdate] bundle 加载成功，已重置崩溃计数');
   }
 }

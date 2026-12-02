@@ -20,9 +20,9 @@
  * 分开了，但"还在读"仍然和"没数据"共用同一套渲染。三态（加载 / 失败 / 成功）
  * 必须各自可区分，缺一不可。
  *
- * 骨架屏沿用上游 LiteNote 已有的 `Skeleton` / `SkeletonText` 原语
+ * 骨架屏复用已有的 `Skeleton` / `SkeletonText` 原语
  * （首页 `DashboardSkeleton` 与 AI 对话 `ChatSkeleton` 已在用），
- * 上游那个从未接线的 `ReportsSkeleton` 形状对不上本项目的 tab 布局，故不复活。
+ * 原先的 `ReportsSkeleton` 形状对不上本项目的 tab 布局，故不复活。
  */
 import React from 'react';
 import { View, StyleSheet } from 'react-native';

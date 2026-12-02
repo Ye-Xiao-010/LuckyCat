@@ -154,6 +154,11 @@ class DataModule(
         val platform = filter.optionalString("platform")
         val merchant = filter.optionalString("merchant")
         val sourceType = filter.optionalString("sourceType")
+        // 可选下钻开关（缺省 false ⇒ 与历史行为 100% 一致，旧客户端不传即零变化）：
+        // - includeSubcategories：categoryId 命中父分类时并入其直接子分类；
+        // - includeAccountingEquivalents：income 并入 refund、expense 并入 fee。
+        val includeSubcategories = filter.optBoolean("includeSubcategories", false)
+        val includeAccountingEquivalents = filter.optBoolean("includeAccountingEquivalents", false)
         val keyword = escapeLikeKeyword(filter.optionalString("keyword"))
         val orderBy = filter.optString("orderBy", "date").takeIf {
             it in setOf("date", "amount", "createdAt")
@@ -176,7 +181,9 @@ class DataModule(
             orderBy = orderBy,
             orderDirection = orderDirection,
             limit = limit,
-            offset = offset
+            offset = offset,
+            includeSubcategories = includeSubcategories,
+            includeAccountingEquivalents = includeAccountingEquivalents
         )
         val total = database.billDao().countFiltered(
             type = type,
@@ -187,7 +194,9 @@ class DataModule(
             sourceType = sourceType,
             startDate = startDate,
             endDate = endDate,
-            keyword = keyword
+            keyword = keyword,
+            includeSubcategories = includeSubcategories,
+            includeAccountingEquivalents = includeAccountingEquivalents
         )
 
         JSONObject().apply {

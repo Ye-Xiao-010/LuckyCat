@@ -12,6 +12,8 @@ export { default as SegmentedControl } from './SegmentedControl';
 export type { SegmentedControlProps, SegmentedControlOption } from './SegmentedControl';
 export { default as QueryErrorBanner } from './QueryErrorBanner';
 export type { QueryErrorBannerProps } from './QueryErrorBanner';
+export { default as AppErrorBoundary } from './AppErrorBoundary';
+export type { AppErrorBoundaryProps } from './AppErrorBoundary';
 
 // Neo-Brutalism 组件
 export { default as BrutalPressable } from './BrutalPressable';

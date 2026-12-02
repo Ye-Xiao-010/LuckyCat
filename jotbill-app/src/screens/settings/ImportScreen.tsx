@@ -21,14 +21,14 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react-native';
-import { nativeImport } from '../../native';
-import type {
-  ImportBatch,
-  ImportExecutionResult,
-  ImportInspection,
-  TransactionType,
-} from '../../../../docs/types/Native';
-import { invalidateCache } from '../../lib/queryClient';
+import {
+  nativeImport,
+  type ImportBatch,
+  type ImportExecutionResult,
+  type ImportInspection,
+  type TransactionType,
+} from '../../native';
+import { invalidateCache, QUERY_KEYS } from '../../lib/queryClient';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
 import { useAlert } from '../../providers';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
@@ -191,7 +191,7 @@ export default function ImportScreen() {
       );
       setExecution(result);
       invalidateCache.bills();
-      void queryClient.refetchQueries({ queryKey: ['accounts'] });
+      void queryClient.refetchQueries({ queryKey: QUERY_KEYS.accounts });
       await loadBatches();
       setPhase('result');
     } catch (executeError) {

@@ -16,7 +16,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DisplayPreferencesProvider, ThemeProvider } from '../src/providers';
-import SettingsScreen from '../src/screens/SettingsScreen';
+import SettingsScreen from '../src/screens/settings/SettingsScreen';
 import { nativeTheme } from '../src/native/theme';
 
 jest.mock('@react-navigation/native', () => ({

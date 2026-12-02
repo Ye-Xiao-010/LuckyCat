@@ -14,7 +14,6 @@ jotbill-app/          React Native + 原生 Android（Kotlin）—— 当前开�
     notification/     支付通知（活跃：N-1 放行 + N-2 强证据入账；以代码为准，2026-11-04 核实）
     overlay/          悬浮窗
   android/app/src/test/java/com/jotbill/app/   Kotlin 单元测试
-litenote-backend/     NestJS 后端（历史遗留，非当前重心）
 docs/                 设计与裁定文档 —— 改代码前必读（导航与状态标记见 docs/README.md；冲突时以代码为准）
 ```
 
@@ -134,7 +133,7 @@ cd jotbill-app/android
 ## 六、文档写作约定
 
 - 历史文档「**加注不覆盖**」：用 `~~删除线~~` + ⚠️ 指向新裁定，**不删原文**（保留取证价值）。
-- `docs/qa/device/`、`docs/qa/batch*/device/` 等原始证据目录**只增不改**。
+- ~~`docs/qa/device/`、`docs/qa/batch*/device/` 等原始证据目录**只增不改**。~~ 🗑 2026-12-02：`docs/qa/` 已整体删除（`git log --all -- docs/qa/<文件名>` 可追溯）。
 - 裁定流转：先落 `CONFLICT_REVIEW_SESSION` → `DECISIONS.md`（正典）→ `NEW_PROJECT_KICKOFF_V2.md`（设计规格）→ `IMPL_PLAN_VERSION_B`（实施）。
 - **不要将自己推断的内容写成"裁定"** —— 推断必须显式标注（本项目已有先例：`IMPL_PLAN` §8 中 8.2 / 8.4 标注为"推断"，未写入 `DECISIONS.md`）。
 

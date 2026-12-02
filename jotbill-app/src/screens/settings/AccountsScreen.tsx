@@ -24,7 +24,7 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AlertTriangle,
@@ -54,7 +54,13 @@ import {
   HOGWARTS_IMAGES,
 } from '../../constants/hogwartsAssets';
 import { QUERY_KEYS } from '../../lib/queryClient';
-import { useRefreshControlProps, useStyles } from '../../hooks';
+import {
+  useAccounts,
+  useBalanceReconcileWarnings,
+  useNetWorth,
+  useRefreshControlProps,
+  useStyles,
+} from '../../hooks';
 import { useAlert, useTheme } from '../../providers';
 import { borderWidth, shadow, typography } from '../../theme';
 import type { ThemeColors } from '../../theme/colors';
@@ -99,32 +105,30 @@ export default function AccountsScreen() {
 
   const activeHouseMeta = HOGWARTS_HOUSES[hogwartsHouse] ?? HOGWARTS_HOUSES.classic;
 
-  const accountsQuery = useQuery({
-    queryKey: QUERY_KEYS.accountsList,
-    queryFn: () => nativeData.getAccounts(),
-  });
-  const netWorthQuery = useQuery({
-    queryKey: QUERY_KEYS.accountsBalance,
-    queryFn: () => nativeData.getNetWorth(),
-  });
+  const {
+    accounts,
+    isFetching: isAccountsFetching,
+    refetch: refetchAccounts,
+  } = useAccounts();
+  const {
+    netWorth: netWorthSummary,
+    isFetching: isNetWorthFetching,
+    refetch: refetchNetWorth,
+  } = useNetWorth();
   // B4：余额一致性提示 —— 进入账户页实时重算，命中时展示横幅并支持一键直达校准
-  const reconcileQuery = useQuery({
-    queryKey: ['balance-reconcile-warnings'],
-    queryFn: () => nativeData.getBalanceReconcileWarnings(),
-  });
-
-  const refetchAccounts = accountsQuery.refetch;
-  const refetchNetWorth = netWorthQuery.refetch;
-  const refetchReconcile = reconcileQuery.refetch;
+  const {
+    mismatches: reconcileMismatches,
+    refetch: refetchReconcile,
+  } = useBalanceReconcileWarnings();
 
   const invalidateAccounts = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.accountsList });
-    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.accountsBalance });
-    queryClient.invalidateQueries({ queryKey: ['net-worth'] });
-    queryClient.invalidateQueries({ queryKey: ['asset-trend'] });
+    // QUERY_KEYS.accounts 是前缀键，同时覆盖 accountsList / accountsBalance 子键
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.accounts });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.netWorth });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.assetTrendAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.totalAssetsAll });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.balanceReconcileWarnings });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    queryClient.invalidateQueries({ queryKey: ['total-assets'] });
-    queryClient.invalidateQueries({ queryKey: ['balance-reconcile-warnings'] });
   }, [queryClient]);
 
   const saveMutation = useMutation({
@@ -188,18 +192,9 @@ export default function AccountsScreen() {
     await Promise.all([refetchAccounts(), refetchNetWorth(), refetchReconcile()]);
   }, [refetchAccounts, refetchNetWorth, refetchReconcile]);
 
-  const accounts = useMemo(
-    () => accountsQuery.data ?? [],
-    [accountsQuery.data],
-  );
-
   const partitioned = useMemo(() => partitionAccounts(accounts), [accounts]);
 
   // B4：不一致账户清单（映射为 Map 便于行内徽章与横幅直达校准复用）
-  const reconcileMismatches = useMemo(
-    () => reconcileQuery.data?.mismatches ?? [],
-    [reconcileQuery.data?.mismatches],
-  );
   const mismatchMap = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of reconcileMismatches) {
@@ -219,9 +214,9 @@ export default function AccountsScreen() {
     };
   }, [reconcileMismatches, accounts]);
 
-  const netWorthMinor = netWorthQuery.data?.netWorthMinor ?? 0;
-  const totalAssetsMinor = netWorthQuery.data?.totalAssetsMinor ?? 0;
-  const totalLiabilitiesMinor = netWorthQuery.data?.totalLiabilitiesMinor ?? 0;
+  const netWorthMinor = netWorthSummary?.netWorthMinor ?? 0;
+  const totalAssetsMinor = netWorthSummary?.totalAssetsMinor ?? 0;
+  const totalLiabilitiesMinor = netWorthSummary?.totalLiabilitiesMinor ?? 0;
 
   const heroParts = useMemo(
     () => splitHeroAmountParts(netWorthMinor, hideAmounts),
@@ -647,7 +642,7 @@ export default function AccountsScreen() {
         refreshControl={
           <RefreshControl
             {...refreshControlProps}
-            refreshing={accountsQuery.isFetching || netWorthQuery.isFetching}
+            refreshing={isAccountsFetching || isNetWorthFetching}
             onRefresh={onRefresh}
           />
         }

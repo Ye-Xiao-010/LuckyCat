@@ -9,6 +9,7 @@
 > **代码基线**：`HEAD 40f10e9` @ `fix/manual-capture-priority`（无 upstream，未推送）。
 > **来源文档**：`CONFLICTS_2026-09-10.md`（四层冲突）· `SCHEME_INVENTORY_2026-09-10.md`（方案全景）· `RECONCILIATION_2026-09-11.md`（三方对账）· `qa/payment-notification-effectiveness-2026-09-10.md`（通知诊断）。
 > **标记**：🆕 本会话新发现 · 🔁 既有记录、本次补齐证据 · ⚖️ 需产品拍板 · 🔧 可直接执行
+> **🗑 2026-12-02 清理注**：本文件引用的 `CODE_REVIEW_BY_FEATURE_2026-09-06.md` / `CONFLICTS_2026-09-10.md` / `SCHEME_INVENTORY_2026-09-10.md` / `RECONCILIATION_2026-09-11.md` 已从仓库删除，追溯用 `git log --all -- <文件名>`；正文引用保留不覆盖。
 
 ---
 

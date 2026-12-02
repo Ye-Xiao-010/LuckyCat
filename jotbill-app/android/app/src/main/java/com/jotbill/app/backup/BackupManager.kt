@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.jotbill.app.data.JotBillDatabase
+import com.jotbill.app.data.entity.RuleEntity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -481,7 +482,8 @@ internal class BackupManager(
             requiredBoolean(row, "isActive")
         }
 
-        val categoryMeta = mutableMapOf<String, Pair<String, String?>>()
+        val categoryParents = LinkedHashMap<String, String?>()
+        val categoryTypes = LinkedHashMap<String, String>()
         forEachObject(arrays.categories) { row ->
             validateText(row, "id")
             val id = requiredString(row, "id")
@@ -497,24 +499,13 @@ internal class BackupManager(
             requiredInt(row, "sortOrder")
             validateTimestamp(row, "createdAt")
             validateTimestamp(row, "updatedAt")
-            categoryMeta[id] = type to optionalString(row, "parentId")
+            // parentId 为后加字段：旧 v1 备份不含该键时按顶级分类处理（向后兼容）。
+            validateOptionalText(row, "parentId")
+            val id = requiredString(row, "id")
+            categoryParents[id] = optionalString(row, "parentId")
+            categoryTypes[id] = type
         }
-        categoryMeta.forEach { (id, meta) ->
-            val (type, parentId) = meta
-            if (parentId != null) {
-                if (parentId == id) {
-                    throw BackupException("BACKUP_VALIDATION_FAILED", "分类不能引用自身作为父分类")
-                }
-                val parent = categoryMeta[parentId]
-                    ?: throw BackupException("BACKUP_VALIDATION_FAILED", "子分类引用了不存在的父分类")
-                if (parent.first != type) {
-                    throw BackupException("BACKUP_VALIDATION_FAILED", "子分类类型与父分类不一致")
-                }
-                if (parent.second != null) {
-                    throw BackupException("BACKUP_VALIDATION_FAILED", "分类层级超过两级限制")
-                }
-            }
-        }
+        validateCategoryHierarchy(categoryParents, categoryTypes)
 
         forEachObject(arrays.bills) { row ->
             validateText(row, "id")
@@ -635,6 +626,17 @@ internal class BackupManager(
             }
             validateTimestamp(row, "createdAt")
             validateTimestamp(row, "updatedAt")
+            // hitCount/source 为后加字段：旧 v1 备份缺失时分别按 0 与 manual 处理。
+            optionalInt(row, "hitCount")?.let { hitCount ->
+                if (hitCount < 0) {
+                    throw BackupException("BACKUP_VALIDATION_FAILED", "规则命中次数不能为负")
+                }
+            }
+            optionalString(row, "source")?.let { source ->
+                if (source !in RULE_SOURCES) {
+                    throw BackupException("BACKUP_VALIDATION_FAILED", "规则来源不合法")
+                }
+            }
         }
 
         forEachObject(arrays.balanceCalibrations) { row ->
@@ -691,6 +693,45 @@ internal class BackupManager(
 
         if (counts.totalCount < 0) {
             throw BackupException("BACKUP_VALIDATION_FAILED", "备份记录数量不合法")
+        }
+    }
+
+    /**
+     * 分类父子关系校验（与 DataModule 的两级分类规则一致）：
+     * - 父分类必须存在于同一份备份；
+     * - 不能自引用；
+     * - 不能成环（沿 parent 链走，重复访问即环）；
+     * - 父分类必须是顶级分类（体系最多两级，禁止三级嵌套）；
+     * - 父子分类的 type 必须一致（与 DataModule.addCategory/updateCategory 同口径）。
+     *
+     * 缺失 parentId 键的旧 v1 备份按顶级分类处理，不触发任何校验。
+     */
+    private fun validateCategoryHierarchy(
+        parents: Map<String, String?>,
+        types: Map<String, String>,
+    ) {
+        parents.forEach { (id, parentId) ->
+            if (parentId == null) return@forEach
+            if (parentId == id) {
+                throw BackupException("BACKUP_VALIDATION_FAILED", "分类不能引用自身作为父分类")
+            }
+            if (parentId !in parents) {
+                throw BackupException("BACKUP_VALIDATION_FAILED", "分类引用了不存在的父分类")
+            }
+            if (types[parentId] != types[id]) {
+                throw BackupException("BACKUP_VALIDATION_FAILED", "父子分类类型不一致")
+            }
+            val visited = HashSet<String>()
+            var current: String? = id
+            while (current != null) {
+                if (!visited.add(current)) {
+                    throw BackupException("BACKUP_VALIDATION_FAILED", "分类父子关系成环")
+                }
+                current = parents[current]
+            }
+            if (parents[parentId] != null) {
+                throw BackupException("BACKUP_VALIDATION_FAILED", "分类体系最多两级,子分类下不能再建子分类")
+            }
         }
     }
 
@@ -845,6 +886,9 @@ internal class BackupManager(
                 putNullable("parentId", cursor.string("parent_id"))
                 put("createdAt", cursor.long("created_at"))
                 put("updatedAt", cursor.long("updated_at"))
+                // 两级分类体系：parent_id 必须随备份导出，否则恢复后子分类全部变顶级，
+                // 统计/预算的父分类上卷口径与 UI 层级静默丢失。
+                putNullable("parentId", cursor.string("parent_id"))
             }
         }
         val budgets = readRows("budgets", "created_at ASC, id ASC") { cursor ->
@@ -886,6 +930,8 @@ internal class BackupManager(
                 putNullable("actionValue", cursor.string("action_value"))
                 put("priority", cursor.int("priority"))
                 put("isActive", cursor.bool("is_active"))
+                // 命中次数与创建来源随备份导出：否则恢复后规则页统计归零、
+                // from_correction 来源丢失（规则来源参与后续冲突提示与筛选）。
                 put("hitCount", cursor.int("hit_count"))
                 put("source", cursor.string("source") ?: "manual")
                 put("createdAt", cursor.long("created_at"))
@@ -1052,6 +1098,12 @@ internal class BackupManager(
     }
 
     private fun deleteRestorableData(db: SupportSQLiteDatabase) {
+        // 覆盖恢复会整体替换 bills/audit_entries，旧导入批次随之失效：
+        // 备份文件不包含 import_batches，恢复后这些 COMPLETED 批次既无法撤销
+        // （审计已被清空 ⇒ AUDIT_MISSING），又会通过 file_hash 唯一索引永久
+        // 阻断同一文件重新导入（⇒ DUPLICATE_FILE）。必须在同一事务内清空批次，
+        // 释放已作废的 file_hash 锁；ImportUndo 的 AUDIT_MISSING 守卫继续作为兜底。
+        db.execSQL("DELETE FROM import_batches")
         // 先删除引用子表，再删除账户和分类，保留未纳入 MVP 的会话与待确认数据。
         // 同时清理 import_batches：恢复到导入前快照后若残留 file_hash，会永久阻断重新导入同文件。
         db.execSQL("DELETE FROM bills")
@@ -1115,10 +1167,15 @@ internal class BackupManager(
     }
 
     private fun insertCategories(db: SupportSQLiteDatabase, rows: JSONArray) {
-        // 先插一级分类再插子分类，保证层级顺序稳定
-        val ordered = mutableListOf<JSONObject>()
-        forEachObject(rows) { ordered += it }
-        ordered.sortBy { if (optionalString(it, "parentId") == null) 0 else 1 }
+        // 先插顶级分类，再插子分类：parent_id 目前是普通 TEXT 列（无外键），
+        // 但父子拓扑序能保证未来若加自引用外键 / 打开 foreign_keys 时迁移不受影响。
+        val ordered = ArrayList<JSONObject>(rows.length())
+        forEachObject(rows) { row ->
+            if (optionalString(row, "parentId") == null) ordered += row
+        }
+        forEachObject(rows) { row ->
+            if (optionalString(row, "parentId") != null) ordered += row
+        }
         ordered.forEach { row ->
             insertRow(db, "categories", ContentValues().apply {
                 put("id", requiredString(row, "id"))
@@ -1131,6 +1188,8 @@ internal class BackupManager(
                 putNullableString("parent_id", optionalString(row, "parentId"))
                 put("created_at", requiredLong(row, "createdAt"))
                 put("updated_at", requiredLong(row, "updatedAt"))
+                // 旧 v1 备份无 parentId 键 ⇒ null（顶级分类），与恢复前行为一致。
+                putNullableString("parent_id", optionalString(row, "parentId"))
             })
         }
     }
@@ -1181,8 +1240,9 @@ internal class BackupManager(
                 putNullableString("action_value", optionalString(row, "actionValue"))
                 put("priority", requiredInt(row, "priority"))
                 put("is_active", requiredBooleanInt(row, "isActive"))
+                // 旧 v1 备份缺失这些键时回退列默认值（hit_count=0 / source=manual）。
                 put("hit_count", optionalInt(row, "hitCount")?.coerceAtLeast(0) ?: 0)
-                put("source", optionalString(row, "source")?.takeIf { it in RULE_SOURCES } ?: "manual")
+                put("source", optionalString(row, "source")?.takeIf { it in RULE_SOURCES } ?: RuleEntity.SOURCE_MANUAL)
                 put("created_at", requiredLong(row, "createdAt"))
                 put("updated_at", requiredLong(row, "updatedAt"))
             })
@@ -1668,7 +1728,9 @@ internal class BackupManager(
         val BILL_TYPES = setOf("income", "expense", "transfer", "refund", "repayment", "fee", "adjustment")
         val SOURCE_TYPES = setOf("ai_vision", "notification", "accessibility", "sms", "import", "manual", "ai_chat")
         val BUDGET_PERIODS = setOf("monthly", "weekly", "biweekly", "quarterly", "yearly", "once")
-        val RULE_SOURCES = setOf("manual", "from_correction")
         val SAFE_SETTING_KEYS = setOf("initialized", "ai_monthly_budget_minor")
+
+        /** 规则创建来源允许值（与 [RuleEntity] 常量及 DataModule.addRule/updateRule 口径一致）。 */
+        val RULE_SOURCES = setOf(RuleEntity.SOURCE_MANUAL, RuleEntity.SOURCE_FROM_CORRECTION)
     }
 }

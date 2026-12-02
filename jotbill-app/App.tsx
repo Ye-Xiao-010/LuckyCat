@@ -12,7 +12,29 @@ import { addBudgetAlertListener } from './src/native/budgetReminder';
 import { markBundleLoaded } from './src/services/hotUpdate';
 import { useAppStateManager } from './src/hooks';
 import { ThemeProvider, useTheme, AlertProvider, ToastProvider, DisplayPreferencesProvider } from './src/providers';
+import { AppErrorBoundary } from './src/components/ui';
 import AppNavigator from './src/navigation/AppNavigator';
+
+/** 账单变更后需要同步失效缓存的 Data 模块事件（含原生通知栏「撤销自动记账」删除事件） */
+export const BILL_CACHE_INVALIDATION_EVENTS = [
+  'onBillCreated',
+  'onBillUpdated',
+  'onBillDeleted',
+] as const;
+
+type BillEventSubscription = { remove: () => void };
+type BillEventEmitter = {
+  addListener: (event: string, listener: () => void) => BillEventSubscription;
+};
+
+/** 订阅账单增删改事件并失效账单缓存；抽成纯订阅函数便于单测。 */
+export function subscribeToBillCacheInvalidation(
+  emitter: BillEventEmitter,
+): BillEventSubscription[] {
+  return BILL_CACHE_INVALIDATION_EVENTS.map(event =>
+    emitter.addListener(event, () => invalidateCache.bills()),
+  );
+}
 
 function AppContent() {
   // 管理应用状态，处理后台缓存清理
@@ -29,16 +51,16 @@ function AppContent() {
   }, []);
 
   // 自动补全可以同时更换账单账户并迁移余额，详情和账户缓存都要失效。
+  // 删除事件必须一并订阅：原生通知栏「撤销自动记账」是删除账单的唯一入口，
+  // 漏订阅会让首页/报表在撤销后仍展示已删除的记录。
   useEffect(() => {
     const rawDataModule = NativeModules.Data;
     if (!rawDataModule) {
-      console.warn('[App] Data module 不可用，账单创建事件无法订阅');
+      console.warn('[App] Data module 不可用，账单变更事件无法订阅');
       return;
     }
     const emitter = new NativeEventEmitter(rawDataModule);
-    const subscriptions = ['onBillCreated', 'onBillUpdated'].map(event =>
-      emitter.addListener(event, () => invalidateCache.bills()),
-    );
+    const subscriptions = subscribeToBillCacheInvalidation(emitter);
     return () => subscriptions.forEach(subscription => subscription.remove());
   }, []);
 
@@ -76,28 +98,34 @@ function AppContent() {
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={isSoft || isHogwarts ? colors.background : colors.surface}
       />
-      <AppNavigator />
+      {/* 内层边界：页面渲染崩溃时无需重建 Provider，点击重新加载即可原地恢复 */}
+      <AppErrorBoundary>
+        <AppNavigator />
+      </AppErrorBoundary>
     </>
   );
 }
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SafeAreaProvider>
-        <ThemeProvider>
-          <DisplayPreferencesProvider>
-            <AlertProvider>
-              {/* ToastProvider 必须包在 AppContent 之外：它持有全局唯一的 Toast 状态
-                  并渲染那唯一的一个 <Toast />。此前没有 Provider，多个页面的
-                  showError 写进了各自独立的、未被渲染的 state，用户看不到任何提示。 */}
-              <ToastProvider>
-                <AppContent />
-              </ToastProvider>
-            </AlertProvider>
-          </DisplayPreferencesProvider>
-        </ThemeProvider>
-      </SafeAreaProvider>
-    </QueryClientProvider>
+    // 外层边界：即使 ThemeProvider 等 Provider 自身崩溃，也能渲染零依赖的兜底界面
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <SafeAreaProvider>
+          <ThemeProvider>
+            <DisplayPreferencesProvider>
+              <AlertProvider>
+                {/* ToastProvider 必须包在 AppContent 之外：它持有全局唯一的 Toast 状态
+                    并渲染那唯一的一个 <Toast />。此前没有 Provider，多个页面的
+                    showError 写进了各自独立的、未被渲染的 state，用户看不到任何提示。 */}
+                <ToastProvider>
+                  <AppContent />
+                </ToastProvider>
+              </AlertProvider>
+            </DisplayPreferencesProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   );
 }

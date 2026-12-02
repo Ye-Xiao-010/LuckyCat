@@ -15,8 +15,8 @@ import { spacing, borderRadius, borderWidth, typography } from '../../theme';
 import { useStyles } from '../../hooks';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
 import type { AccountBadgeInput } from '../../constants/accountStyles';
-import { formatSignedCurrency } from '../../utils/format';
-import AccountBadge from './AccountBadge';
+import { formatCurrency, formatSignedCurrency } from '../../utils/format';
+import { MemoizedAccountBadge as AccountBadge } from './AccountBadge';
 import CategoryIcon from './CategoryIcon';
 
 
@@ -24,7 +24,8 @@ export interface BillData {
   id: string;
   category: string;
   amount: number;
-  type: 'income' | 'expense';
+  /** neutral：转账/还款/调整，金额不带正负号，使用中性配色 */
+  type: 'income' | 'expense' | 'neutral';
   date: string;
   description?: string;
   icon: string;
@@ -45,6 +46,8 @@ const BillItem: React.FC<BillItemProps> = ({ bill, account, onPress }) => {
   };
 
   const isIncome = bill.type === 'income';
+  const isExpense = bill.type === 'expense';
+  const isNeutral = bill.type === 'neutral';
 
   return (
     <TouchableOpacity
@@ -56,16 +59,22 @@ const BillItem: React.FC<BillItemProps> = ({ bill, account, onPress }) => {
         <View style={[
           styles.iconContainer,
           {
-            backgroundColor: (styles._isSoft || styles._isHogwarts)
-              ? (isIncome ? styles._colors.incomeLight : styles._colors.expenseLight)
-              : (isIncome ? styles._colors.income : styles._colors.expense),
+            backgroundColor: isNeutral
+              ? styles._colors.surfaceMuted
+              : (styles._isSoft || styles._isHogwarts)
+                ? (isIncome ? styles._colors.incomeLight : styles._colors.expenseLight)
+                : (isIncome ? styles._colors.income : styles._colors.expense),
           },
         ]}>
           <CategoryIcon
             icon={bill.icon}
-            fallback={isIncome ? '💰' : '💸'}
+            fallback={isNeutral ? '🔁' : isIncome ? '💰' : '💸'}
             size={20}
-            color={styles._isHogwarts ? (isIncome ? styles._colors.incomeStrong : styles._colors.expenseStrong) : undefined}
+            color={isNeutral
+              ? styles._colors.textSecondary
+              : styles._isHogwarts
+                ? (isIncome ? styles._colors.incomeStrong : styles._colors.expenseStrong)
+                : undefined}
             emojiStyle={styles.icon}
           />
         </View>
@@ -83,10 +92,26 @@ const BillItem: React.FC<BillItemProps> = ({ bill, account, onPress }) => {
       <View style={styles.rightSection}>
         <View style={[
           styles.amountBadge,
-          isIncome ? styles.incomeBadge : styles.expenseBadge,
+          isIncome
+            ? styles.incomeBadge
+            : isExpense
+              ? styles.expenseBadge
+              : styles.neutralBadge,
         ]}>
-          <Text style={[styles.amount, isIncome ? styles.incomeAmount : styles.expenseAmount]} numberOfLines={1}>
-            {formatSignedCurrency(bill.amount, isIncome)}
+          <Text
+            style={[
+              styles.amount,
+              isIncome
+                ? styles.incomeAmount
+                : isExpense
+                  ? styles.expenseAmount
+                  : styles.neutralAmount,
+            ]}
+            numberOfLines={1}
+          >
+            {isNeutral
+              ? formatCurrency(Math.abs(bill.amount))
+              : formatSignedCurrency(bill.amount, isIncome)}
           </Text>
         </View>
         {account ? <AccountBadge account={account} /> : null}
@@ -94,6 +119,13 @@ const BillItem: React.FC<BillItemProps> = ({ bill, account, onPress }) => {
     </TouchableOpacity>
   );
 };
+
+/**
+ * 列表行是长列表里数量最多、重渲染最频繁的节点：
+ * 筛选切换、下拉刷新与分页追加都会触发父级重渲染。用 React.memo 包裹后，
+ * 只要 bill / account / onPress 引用不变，整行子树（含图标与账户微标）直接跳过。
+ */
+export default React.memo(BillItem);
 
 const createStyles = (colors: ThemeColors, shape: ThemeShape) => ({
   ...StyleSheet.create({
@@ -175,6 +207,10 @@ const createStyles = (colors: ThemeColors, shape: ThemeShape) => ({
     expenseBadge: {
       backgroundColor: shape.isSoft ? 'transparent' : colors.expenseLight,
     },
+    neutralBadge: {
+      backgroundColor: colors.surfaceMuted,
+      borderColor: shape.isHogwarts ? colors.cardBorder : colors.stroke,
+    },
     amount: {
       fontSize: 15,
       fontWeight: shape.isHogwarts ? undefined : shape.isSoft ? '700' : '800',
@@ -187,10 +223,11 @@ const createStyles = (colors: ThemeColors, shape: ThemeShape) => ({
     expenseAmount: {
       color: shape.isSoft ? colors.expense : colors.expenseStrong,
     },
+    neutralAmount: {
+      color: colors.textSecondary,
+    },
   }),
   _colors: colors,
   _isSoft: shape.isSoft,
   _isHogwarts: shape.isHogwarts,
 });
-
-export default BillItem;

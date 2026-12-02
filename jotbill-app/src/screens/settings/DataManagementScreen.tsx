@@ -3,8 +3,7 @@ import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, Text, Touchable
 import { useNavigation, usePreventRemove } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, ChevronLeft, Download, FileText, FileUp, Trash2, X } from 'lucide-react-native';
-import { nativeBackup } from '../../native';
-import type { BackupSummary, RestorePreview } from '../../../../docs/types/Native';
+import { nativeBackup, type BackupSummary, type RestorePreview } from '../../native';
 import { invalidateCache } from '../../lib/queryClient';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
 import { useAlert } from '../../providers';

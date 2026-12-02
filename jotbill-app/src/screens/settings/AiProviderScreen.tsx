@@ -38,7 +38,8 @@ import { ThemeShape } from '../../theme/shape';
 import { typography } from '../../theme';
 import { useStyles } from '../../hooks';
 import { useAlert, useTheme } from '../../providers';
-import { AI_PROVIDERS } from '../../types/ai';
+import { AI_PROVIDER_PRESETS } from '../../types/ai';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { ProviderIcon } from '../../components/icons';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
 import { formatMonth } from '../../utils/date';
@@ -49,19 +50,20 @@ interface ProviderOption {
   baseUrl: string;
   models: string[];
   supportsVision: boolean;
+  apiKeyPlaceholder: string;
 }
 
 const PROVIDER_ORDER: AiProvider[] = ['qwen', 'deepseek', 'glm', 'siliconflow', 'custom'];
 
 const PROVIDER_OPTIONS: ProviderOption[] = PROVIDER_ORDER.map((value) => ({
   value,
-  label: AI_PROVIDERS[value].name,
-  baseUrl: AI_PROVIDERS[value].defaultUrl,
-  models: AI_PROVIDERS[value].models,
-  supportsVision: AI_PROVIDERS[value].supportsVision,
+  label: AI_PROVIDER_PRESETS[value].name,
+  baseUrl: AI_PROVIDER_PRESETS[value].baseUrl,
+  models: AI_PROVIDER_PRESETS[value].models,
+  supportsVision: AI_PROVIDER_PRESETS[value].supportsVision,
+  apiKeyPlaceholder: AI_PROVIDER_PRESETS[value].apiKeyPlaceholder,
 }));
 
-const PROVIDER_QUERY_KEY = ['ai-providers'] as const;
 const AI_BUDGET_QUERY_KEY = ['ai-budget'] as const;
 const AI_COST_RECORDS_QUERY_KEY = ['ai-cost-records'] as const;
 
@@ -78,7 +80,7 @@ function formatCompactTokens(value: number): string {
 }
 
 function getProviderLabel(provider: AiProvider): string {
-  return AI_PROVIDERS[provider]?.name ?? provider;
+  return AI_PROVIDER_PRESETS[provider]?.name ?? provider;
 }
 
 export default function AiProviderScreen() {
@@ -92,15 +94,15 @@ export default function AiProviderScreen() {
   const [editingProvider, setEditingProvider] = useState<AiProviderConfig | null>(null);
   const [name, setName] = useState('');
   const [provider, setProvider] = useState<AiProvider>('qwen');
-  const [model, setModel] = useState(PROVIDER_OPTIONS[0].models[0]);
+  const [model, setModel] = useState(AI_PROVIDER_PRESETS.qwen.defaultModel);
   const [apiKey, setApiKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState(PROVIDER_OPTIONS[0].baseUrl);
+  const [baseUrl, setBaseUrl] = useState(AI_PROVIDER_PRESETS.qwen.baseUrl);
   const [supportsVision, setSupportsVision] = useState(true);
   const [isDefault, setIsDefault] = useState(false);
   const [testResults, setTestResults] = useState<Record<string, TestConnectionResult>>({});
 
   const providersQuery = useQuery({
-    queryKey: PROVIDER_QUERY_KEY,
+    queryKey: QUERY_KEYS.aiProviders,
     queryFn: () => nativeAi.getAiProviders(),
   });
 
@@ -129,8 +131,8 @@ export default function AiProviderScreen() {
   }, [budgetQuery.data, costRecordsQuery.data]);
 
   const refreshProviders = () => {
-    queryClient.invalidateQueries({ queryKey: PROVIDER_QUERY_KEY });
-    queryClient.invalidateQueries({ queryKey: ['runtime-status'] });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.aiProviders });
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.runtimeStatus });
   };
 
   const saveMutation = useMutation({
@@ -176,9 +178,9 @@ export default function AiProviderScreen() {
     setEditingProvider(null);
     setName('');
     setProvider('qwen');
-    setModel(PROVIDER_OPTIONS[0].models[0]);
+    setModel(AI_PROVIDER_PRESETS.qwen.defaultModel);
     setApiKey('');
-    setBaseUrl(PROVIDER_OPTIONS[0].baseUrl);
+    setBaseUrl(AI_PROVIDER_PRESETS.qwen.baseUrl);
     setSupportsVision(true);
     setIsDefault((providersQuery.data ?? []).length === 0);
     setShowForm(true);
@@ -489,7 +491,7 @@ export default function AiProviderScreen() {
                 style={styles.input}
                 value={apiKey}
                 onChangeText={setApiKey}
-                placeholder={editingProvider ? '留空保持不变' : '请输入 API Key'}
+                placeholder={editingProvider ? '留空保持不变' : selectedProvider.apiKeyPlaceholder}
                 placeholderTextColor={styles._colors.textTertiary}
                 secureTextEntry
                 autoCapitalize="none"

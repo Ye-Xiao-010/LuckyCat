@@ -150,6 +150,10 @@ export default function SoftIncomeExpenseView() {
         categoryId: expandedCategoryId ?? undefined,
         startDate: periodRange.startDate,
         endDate: periodRange.endDate,
+        // 与 BillDao.getCategoryStats 的口径对齐：父分类下钻要包含子分类，
+        // 收入含退款、支出含手续费，否则明细笔数/金额会和上方排行对不上。
+        includeSubcategories: true,
+        includeAccountingEquivalents: true,
         limit: 10,
       }),
     enabled: Boolean(expandedCategoryId && expandedCategoryId !== '__rest__'),
@@ -689,9 +693,9 @@ export default function SoftIncomeExpenseView() {
                       </TouchableOpacity>
                     );
                   })}
-                  {dailyBillsQuery.hasMore ? (
+                  {dailyBillsQuery.bills.length > 8 || dailyBillsQuery.total > 8 ? (
                     <Text style={styles.truncatedHint}>
-                      仅展示前部分记录，当天共 {dailyBillsQuery.total} 笔（上方汇总为全量）。
+                      仅展示前 8 笔记录，当天共 {dailyBillsQuery.total} 笔（上方汇总为全量）。
                     </Text>
                   ) : null}
                 </>
@@ -763,7 +767,7 @@ export default function SoftIncomeExpenseView() {
 
                 <View style={styles.rankList}>
                   {breakdown.slice(0, 5).map((item, idx) => {
-                    const canDrill = item.categoryId !== '__rest__';
+                    const canDrill = Boolean(item.categoryId) && item.categoryId !== '__rest__';
                     const isExpanded = canDrill && expandedCategoryId === item.categoryId;
                     const drillItems = categoryDrillQuery.data?.items ?? [];
 

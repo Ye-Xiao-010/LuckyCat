@@ -6,6 +6,7 @@ import { Activity, CheckCircle2, ChevronLeft, Database, FileText, Layers3, Walle
 import { nativeRuntime } from '../../native';
 import { HOGWARTS_FONTS } from '../../constants/hogwartsAssets';
 import { useAlert } from '../../providers';
+import { QUERY_KEYS } from '../../lib/queryClient';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
@@ -13,7 +14,7 @@ import { useStyles, useRefreshControlProps } from '../../hooks';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { typography } from '../../theme';
 
-const STATUS_QUERY_KEY = ['runtime-status'] as const;
+const STATUS_QUERY_KEY = QUERY_KEYS.runtimeStatus;
 
 function booleanText(value?: boolean): string {
   return value ? '已授权/已开启' : '未授权/未开启';

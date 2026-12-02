@@ -56,14 +56,8 @@ internal class ImportEngine(
     private var activeRun: RunState? = null
 
     /**
-     * inspect 与 execute 串行化：execute 的 running CAS 只挡"先 inspect 后 execute"，
-     * 反向（execute 进行中 inspect 已越过 ensureNotRunning）仍会让预览读到分批写入
-     * 的中间态，预览计数与最终结果不一致。两入口统一持锁。
-     */
-    private val lifecycleMutex = Mutex()
-
-    /**
-     * 导入生命周期的**唯一互斥闸**：撤销与中断恢复也必须走它。
+     * 导入生命周期的**唯一互斥闸**（进程级，见 [Companion.lifecycleMutex]）：
+     * inspect / execute / 撤销 / 中断恢复 / 备份 / 覆盖恢复全部走它。
      *
      * 此前只有 inspect / execute 持锁，而 [ImportUndo] 完全在锁外。后果是
      * `undoLatestCompleted` 进入事务后第一步 `recoverInterruptedBatchesInTransaction()`
@@ -1280,12 +1274,11 @@ internal class ImportEngine(
         batchId: String,
         respectUserProtection: Boolean
     ) {
-        val entries = database.auditEntryDao().getByEntityTypeAndOperator("bill", batchId)
-            .sortedWith(
-                compareByDescending<AuditEntryEntity> { it.createdAt }
-                    .thenByDescending { extractAuditBillVersion(it) }
-                    .thenByDescending { it.id }
-            )
+        // 同一毫秒内可能发生多次 import_merge：按 oldValue.version 降序逐级回滚，
+        // 避免稳定排序把 v2 的回滚排在 v3 之前而停留在中间版本（详见 [ImportAuditRollbackOrder]）。
+        val entries = ImportAuditRollbackOrder.sort(
+            database.auditEntryDao().getByEntityTypeAndOperator("bill", batchId)
+        )
         for (entry in entries) {
             when (entry.action) {
                 "import_create" -> {
@@ -1384,6 +1377,19 @@ internal class ImportEngine(
         if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
 
     companion object {
+        /**
+         * 进程级唯一生命周期闸（不是实例字段）。
+         *
+         * inspect 与 execute 的串行化、[ImportUndo] 的撤销/中断恢复，以及
+         * BackupModule 的备份/覆盖恢复都必须共享同一把锁：若锁属于 ImportEngine
+         * 实例，多个实例（或未来新增的模块级实例）会各持一把锁，备份/恢复与
+         * 分块导入就能交错，产生半批备份或恢复后被在途 chunk 写脏。
+         *
+         * ⚠️ [Mutex] 不可重入：任何入口都不得在 [withLifecycleLock] 的 block 内
+         * 再次调用 [withLifecycleLock]（本类内部直接调用无锁的私有实现）。
+         */
+        private val lifecycleMutex = Mutex()
+
         const val MAX_SAFE_MINOR_UNIT = 9_007_199_254_740_991L
         const val BATCH_SIZE = 200
         const val MAX_SAMPLE_ERRORS = 20

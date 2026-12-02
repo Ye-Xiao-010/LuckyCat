@@ -154,7 +154,7 @@
 
 | 项 | 设计文档描述 | 实际情况 | 处理 |
 |---|---|---|---|
-| 屏幕数量 | 18 个 | 24 个 .tsx 文件(含 reports 下 8 个 Tab/视图) | MIGRATION_MAP 按实际 24 个处理 |
+| 屏幕数量 | 18 个 | 24 个 .tsx 文件(含 reports 下 8 个 Tab/视图) | 按实际 24 个处理 |
 | 状态管理 | 未明确 | MobX + React Query 5 同时使用 | 数据层迁移时两者都要改 |
 | AI 集成 | 未明确 | 后端 NestJS 代理 4 家服务商,SSE 流式 | 去后端后 AI 要改为手机直连 |
 | 原生模块 | 未明确 | 4 个:AuthToken/HotUpdate/PaymentNotification/InstallApk | 迁移时需评估每个模块去留 |

@@ -14,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -34,7 +34,7 @@ import { nativeData, type Account, type Rule } from '../../native';
 import { borderRadius, borderWidth, spacing } from '../../theme/spacing';
 import { ThemeColors } from '../../theme/colors';
 import { ThemeShape } from '../../theme/shape';
-import { useStyles, useRefreshControlProps } from '../../hooks';
+import { useRules, useStyles, useRefreshControlProps } from '../../hooks';
 import { useAlert } from '../../providers';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { typography } from '../../theme';
@@ -75,6 +75,7 @@ const CONDITION_PLACEHOLDERS: Record<string, string> = {
 
 export default function RulesScreen() {
   const navigation = useNavigation();
+  const queryClient = useQueryClient();
   const styles = useStyles(createStyles);
   const refreshControlProps = useRefreshControlProps();
   const { alert, confirm } = useAlert();
@@ -82,7 +83,11 @@ export default function RulesScreen() {
   const [editingRule, setEditingRule] = useState<Rule | null>(null);
   const [formVisible, setFormVisible] = useState(false);
 
-  const query = useQuery({ queryKey: QUERY_KEYS.rules, queryFn: () => nativeData.getRules() });
+  const {
+    rules,
+    isFetching: isRulesFetching,
+    refetch: refetchRules,
+  } = useRules();
   const categoriesQuery = useQuery({
     queryKey: QUERY_KEYS.categories.all,
     queryFn: () => nativeData.getCategories(),
@@ -91,7 +96,6 @@ export default function RulesScreen() {
     queryKey: QUERY_KEYS.accountsList,
     queryFn: () => nativeData.getAccounts(),
   });
-  const rules = query.data ?? [];
 
   const categoryNameById = useMemo(
     () => new Map((categoriesQuery.data ?? []).map(category => [category.id, category.name])),
@@ -103,7 +107,8 @@ export default function RulesScreen() {
   );
 
   /** 规则变更后失效规则列表缓存。 */
-  const invalidateRules = () => invalidateCache.rules();
+  const invalidateRules = () =>
+    queryClient.invalidateQueries({ queryKey: QUERY_KEYS.rules });
 
   const toggleMutation = useMutation({
     mutationFn: ({ rule }: { rule: Rule }) =>
@@ -198,7 +203,7 @@ export default function RulesScreen() {
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl {...refreshControlProps} refreshing={query.isFetching} onRefresh={() => query.refetch()} />}
+        refreshControl={<RefreshControl {...refreshControlProps} refreshing={isRulesFetching} onRefresh={() => refetchRules()} />}
       >
         <View style={styles.notice}>
           <Text style={styles.noticeText}>

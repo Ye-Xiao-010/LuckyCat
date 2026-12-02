@@ -98,6 +98,42 @@ export function groupBillsByDay(bills: Bill[]): BillDayGroup[] {
 }
 
 /**
+ * 用原生全量日汇总修正首页日组小计。
+ *
+ * 首页只拉最近 30 条账单，单日超过 30 笔时分组累计会偏小；而原生
+ * BillStatistics.dailyTrends 的 income/expense **已经是分**，与
+ * BillDayGroup.incomeMinor/expenseMinor 同单位，无需再乘 100。
+ * 未匹配到当日统计（跨月、统计缺失）时保留原分组累计值。
+ */
+export function reconcileDayGroupsWithDailyTrends(
+  groups: BillDayGroup[],
+  dailyTrends?: Array<{ date: string; income: number; expense: number }>,
+): BillDayGroup[] {
+  if (!dailyTrends || dailyTrends.length === 0) {
+    return groups;
+  }
+
+  const trendByDate = new Map<string, { income: number; expense: number }>();
+  for (const trend of dailyTrends) {
+    if (trend && typeof trend.date === 'string') {
+      trendByDate.set(trend.date, trend);
+    }
+  }
+
+  return groups.map(group => {
+    const trend = trendByDate.get(group.dateKey);
+    if (!trend) {
+      return group;
+    }
+    return {
+      ...group,
+      incomeMinor: trend.income,
+      expenseMinor: trend.expense,
+    };
+  });
+}
+
+/**
  * 截取首页要展示的日组。
  * 以完整日组为单位截断：不把某一天拆成两半；第一组始终完整展示，
  * 避免「今天交易多」时首页连一组都显示不出来。

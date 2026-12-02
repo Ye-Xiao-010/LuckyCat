@@ -2,8 +2,8 @@
  * DailyView - 日收支视图
  * 月日历网格 + 点击某天展示账单明细
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, RefreshControl, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, FlatList, RefreshControl, StyleSheet, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useQuery } from '@tanstack/react-query';
 import { ThemeColors } from '../../theme/colors';
@@ -24,12 +24,31 @@ import { CalendarSkeleton } from '../../components/skeleton/ReportSkeletons';
 import BillItem from '../../components/business/BillItem';
 import type { BillData as BillItemData } from '../../components/business/BillItem';
 import { typography } from '../../theme';
-import { formatNumber } from '../../utils/format';
+import { formatDate, formatNumber } from '../../utils/format';
 
 interface DailyViewProps {
   initialYear?: number;
   initialMonth?: number;
   initialSelectedDay?: string | null;
+}
+
+/** 模块级空数组：避免每次渲染生成新引用，让 FlatList 的 data 保持稳定。 */
+const EMPTY_BILLS: ReportBill[] = [];
+
+/**
+ * 报表账单 → 列表项数据。occurredAt 是 UTC ISO（如 2026-10-10T17:30:00.000Z），
+ * 直接截断前 10 位会让东八区 00:00–07:59 的账单显示成前一天，必须先转本地日期。
+ */
+export function toBillItemData(bill: ReportBill): BillItemData {
+  return {
+    id: bill.id,
+    category: bill.category?.name || '未分类',
+    amount: bill.amount,
+    type: bill.type,
+    date: formatDate(bill.date) || bill.date.split('T')[0],
+    description: bill.description,
+    icon: bill.category?.icon || '💰',
+  };
 }
 
 export default function DailyView({
@@ -106,23 +125,18 @@ export default function DailyView({
     setSelectedDay(selectedDay === dateStr ? null : dateStr);
   };
 
-  const handleBillPress = (bill: BillItemData) => {
-    navigation.navigate('BillDetail', { billId: bill.id });
-  };
-
-  // 映射本地账单到列表组件需要的显示格式。
-  const mapBill = (bill: ReportBill): BillItemData => ({
-    id: bill.id,
-    category: bill.category?.name || '未分类',
-    amount: bill.amount,
-    type: bill.type,
-    date: bill.date.split('T')[0],
-    description: bill.description,
-    icon: bill.category?.icon || '💰',
-  });
+  const handleBillPress = useCallback(
+    (bill: BillItemData) => {
+      navigation.navigate('BillDetail', { billId: bill.id });
+    },
+    [navigation],
+  );
 
   // 计算选中日的汇总
   const selectedDayData = selectedDay ? dailyMap.get(selectedDay) : null;
+  // hasMore 可能只代表被过滤掉的转账/还款/调整，只有确实还有未展示的
+  // 收支明细时才提示“已截断”，避免把隐藏的转账笔数算成更多记录。
+  const showTruncatedNotice = billsHasMore && billsTotal > bills.length;
 
   // ⚠️ 加载中不渲染日历：dailyMap 是空 Map，CalendarGrid 会画出一张
   // "整月无记录"的日历 —— 用户以为这个月没记账。
@@ -133,20 +147,32 @@ export default function DailyView({
   // 比加载中看到空白日历更让人困惑。
   const showGridSkeleton = isLoading;
 
-  return (
-    <ScrollView
-      style={styles.container}
-      refreshControl={
-        <RefreshControl
-          refreshing={isFetching && !isLoading}
-          onRefresh={() => {
-            void refetch();
-            void refetchAccounts();
-          }}
-        />
-      }
-      showsVerticalScrollIndicator={false}
-    >
+  // 只有日历就绪、已选日、且明细既未失败也未加载中时才把账单交给 FlatList；
+  // 其余状态 data 为空，失败/加载/空态统一由 ListHeaderComponent 表达。
+  const showBillList =
+    !showGridSkeleton && Boolean(selectedDay) && !billsError && !billsLoading;
+  const listData = showBillList ? bills : EMPTY_BILLS;
+
+  const renderBill = useCallback(
+    ({ item }: { item: ReportBill }) => (
+      <BillItem
+        bill={toBillItemData(item)}
+        account={item.accountId ? accountById.get(item.accountId) : undefined}
+        onPress={handleBillPress}
+      />
+    ),
+    [accountById, handleBillPress],
+  );
+
+  const keyExtractor = useCallback((item: ReportBill) => item.id, []);
+
+  // 明细只拉到 100 笔，继续重拉同一页没有意义 —— 直接去全部账单页查看完整列表。
+  const handleShowAllBills = useCallback(() => {
+    navigation.navigate('AllBills' as never);
+  }, [navigation]);
+
+  const listHeader = (
+    <>
       <PeriodNavigator
         title={`${year}年${month + 1}月`}
         onPrev={handlePrev}
@@ -177,7 +203,7 @@ export default function DailyView({
         />
       )}
 
-      {/* 选中日的明细 */}
+      {/* 选中日的明细头部：日期标题 + 当日汇总 + 失败/加载/空态 */}
       {!showGridSkeleton && selectedDay && (
         <View style={styles.detailSection}>
           <View style={styles.detailHeader}>
@@ -209,45 +235,62 @@ export default function DailyView({
               style={styles.loading}
               color={styles._colors.primary}
             />
-          ) : bills.length > 0 ? (
-            <>
-              {bills.map((bill) => (
-                <BillItem
-                  key={bill.id}
-                  bill={mapBill(bill)}
-                  account={bill.accountId ? accountById.get(bill.accountId) : undefined}
-                  onPress={handleBillPress}
-                />
-              ))}
-              {/* ⚠️ limit=100 的静默截断必须说出来。
-                  上方汇总取自 dailyTrends（全量），下方明细只到 100 笔 ——
-                  超过时会出现"汇总 ¥5,000、明细只列 ¥300"的自相矛盾画面，
-                  而用户完全无从判断缺了多少。 */}
-              {billsHasMore ? (
-                <View style={styles.truncatedNotice}>
-                  <Text style={styles.truncatedText}>
-                    仅显示最近 {bills.length} 笔，当天共 {billsTotal} 笔。
-                    上方汇算是全量金额，明细列表未全部展示。
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.truncatedButton}
-                    onPress={() => {
-                      void refetchBills();
-                    }}
-                  >
-                    <Text style={styles.truncatedButtonText}>重试加载</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <Text style={styles.emptyText}>当天暂无记录</Text>
-          )}
+          ) : bills.length === 0 ? (
+            // 转账/还款/调整不出现在收支明细里，文案需明确"无收支记录"
+            <Text style={styles.emptyText}>当天无收支记录</Text>
+          ) : null}
         </View>
       )}
+    </>
+  );
 
+  const listFooter = (
+    <>
+      {/* ⚠️ limit=100 的静默截断必须说出来。
+          上方汇总取自 dailyTrends（全量），下方明细只到 100 笔 ——
+          超过时会出现"汇总 ¥5,000、明细只列 ¥300"的自相矛盾画面，
+          而用户完全无从判断缺了多少。 */}
+      {showTruncatedNotice ? (
+        <View style={styles.truncatedNotice}>
+          <Text style={styles.truncatedText}>
+            仅显示最近 {bills.length} 笔，当天共 {billsTotal} 笔。
+            上方汇算是全量金额，明细列表未全部展示。
+          </Text>
+          <TouchableOpacity
+            style={styles.truncatedButton}
+            onPress={handleShowAllBills}
+          >
+            <Text style={styles.truncatedButtonText}>查看全部账单</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       <View style={{ height: spacing.xxxl }} />
-    </ScrollView>
+    </>
+  );
+
+  return (
+    <FlatList
+      style={styles.container}
+      data={listData}
+      keyExtractor={keyExtractor}
+      renderItem={renderBill}
+      ListHeaderComponent={listHeader}
+      ListFooterComponent={listFooter}
+      refreshControl={
+        <RefreshControl
+          refreshing={isFetching && !isLoading}
+          onRefresh={() => {
+            void refetch();
+            void refetchAccounts();
+          }}
+        />
+      }
+      showsVerticalScrollIndicator={false}
+      initialNumToRender={15}
+      maxToRenderPerBatch={15}
+      windowSize={5}
+      removeClippedSubviews
+    />
   );
 }
 

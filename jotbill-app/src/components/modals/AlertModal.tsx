@@ -40,6 +40,8 @@ export const AlertModal: React.FC<AlertModalProps> = ({
   const styles = useStyles(createStyles);
 
   const handleButtonPress = (button: AlertButton) => {
+    // 必须先关闭当前弹窗再触发回调：回调里可能立即 alert()/confirm() 打开
+    // 下一个弹窗，若此时再 onClose 会把刚打开的新弹窗直接关掉。
     onClose();
     button.onPress?.();
   };

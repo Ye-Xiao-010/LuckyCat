@@ -95,6 +95,26 @@ export function useDailyGridData(year: number, month: number, enabled = true) {
 }
 
 /**
+ * 计算当日应展示的账单总笔数。
+ *
+ * native 的 response.total 统计当日全部类型，而 toReportBill 会过滤掉
+ * transfer / repayment / adjustment。若直接透传 total，即使 hasMore=false，
+ * UI 也会把隐藏的转账笔数算成“还有更多/当天共 N 笔”。
+ * - 无更多页：可见笔数即全部（被过滤的类型不再计入）；
+ * - 仍有更多页：从总数中扣除本页已过滤掉的条数，保留真正的未展示笔数。
+ */
+export function resolveDailyBillsTotal(
+  response: { items: readonly unknown[]; total: number; hasMore: boolean },
+  visibleCount: number,
+): number {
+  const droppedCount = response.items.length - visibleCount;
+  if (!response.hasMore) {
+    return visibleCount;
+  }
+  return Math.max(visibleCount, response.total - droppedCount);
+}
+
+/**
  * 获取某天的账单列表（日收支明细用）
  */
 export function useDailyBills(date: string | null) {
@@ -117,12 +137,13 @@ export function useDailyBills(date: string | null) {
         const reportBill = toReportBill(bill, categoryMap);
         return reportBill ? [reportBill] : [];
       });
-      // ⚠️ 原生返回分页信息（total/hasMore），但此前只取 items。
-      // limit=100 意味着单日 100 笔以上的账单被静默截断，UI 一个字都不说 ——
-      // 而上方的当日汇总显示的是**全量** income/expense，于是出现
-      // "汇总 ¥5,000，明细只列了 ¥300" 的自相矛盾画面。
-      // 现在把 total / hasMore 传出去，由调用方决定提示或分页。
-      return { bills, total: response.total, hasMore: response.hasMore };
+      // ⚠️ total 必须扣除 toReportBill 过滤掉的转账/还款/调整，
+      // 否则 hasMore=false 时也会提示“当天共 N 笔”把隐藏笔数算进去。
+      return {
+        bills,
+        total: resolveDailyBillsTotal(response, bills.length),
+        hasMore: response.hasMore,
+      };
     },
     enabled: !!date,
     staleTime: CACHE_TIME.BILL_DETAIL,
@@ -131,7 +152,7 @@ export function useDailyBills(date: string | null) {
 
   return {
     bills: query.data?.bills ?? [],
-    /** 当日账单总笔数（native 计数，未被 limit 截断）。 */
+    /** 当日可见收支账单总笔数（已排除被过滤的转账/还款/调整）。 */
     total: query.data?.total ?? 0,
     /** 是否有更多记录未被本页返回。 */
     hasMore: query.data?.hasMore ?? false,

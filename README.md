@@ -137,9 +137,7 @@
 │       ├── keepalive/              # 识别保活
 │       ├── security/               # Keystore
 │       └── hotupdate/              # 热更新
-├── docs/                           # 现状规格、决策日志与开发文档
-├── litenote-backend/               # 历史遗留后端，不参与当前应用运行
-└── THIRD_PARTY_LICENSES.md         # 第三方许可证登记
+└── docs/                           # 现状规格、决策日志与开发文档
 ```
 
 > 包名 `com.jotbill.app` 为历史沿用，不影响应用功能。
@@ -212,4 +210,4 @@ npm test
 
 ## 开源协议
 
-MIT。第三方依赖与素材的许可状态见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
+MIT。

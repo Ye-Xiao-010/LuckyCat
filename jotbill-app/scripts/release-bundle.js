@@ -33,14 +33,36 @@ const CONFIG = {
 // ======= 工具函数 =======
 
 function getApiBaseUrl(isDev) {
+  const fromEnv = process.env.API_BASE_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/$/, '');
+
   const envFile = isDev ? '.env.development' : '.env.production';
   const envPath = path.join(ROOT, envFile);
   if (fs.existsSync(envPath)) {
     const content = fs.readFileSync(envPath, 'utf8');
-    const match = content.match(/API_BASE_URL=(.+)/);
-    if (match) return match[1].trim().replace(/\/$/, '');
+    const match = content.match(/^\s*API_BASE_URL\s*=\s*(.+)$/m);
+    if (match) {
+      const value = match[1]
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+        .replace(/\/$/, '');
+      if (value) return value;
+    }
   }
-  return 'http://YOUR_SERVER_IP:3006';
+  throw new Error(
+    `API_BASE_URL not found. Set the API_BASE_URL environment variable or add API_BASE_URL to ${envFile}.`,
+  );
+}
+
+// 发布前置校验：缺配置时立即失败，避免 bundle 构建完才在上传阶段报错
+function validateReleaseConfig(isDev) {
+  const releaseApiKey = process.env.RELEASE_API_KEY?.trim();
+  if (!releaseApiKey) {
+    throw new Error(
+      '缺少 RELEASE_API_KEY 环境变量，无法上传 Bundle。请先设置发布管理密钥，例如：RELEASE_API_KEY=your-key node scripts/release-bundle.js',
+    );
+  }
+  getApiBaseUrl(isDev);
 }
 
 function readJson(filePath) {
@@ -144,6 +166,18 @@ function createZip(bundlePath, bundleVersion) {
   const zip = new AdmZip();
   zip.addLocalFile(bundlePath);
 
+  // 解压端约定 zip 内结构为 index.android.bundle + drawable-*/xxx.png（同级）。
+  // react-native bundle 的 --assets-dest 会把图片放进 bundle-output/assets，
+  // 必须一并打入 zip，否则热更新后图片资源缺失。
+  const assetsDir = path.join(CONFIG.bundleOutputDir, 'assets');
+  if (fs.existsSync(assetsDir) && fs.statSync(assetsDir).isDirectory()) {
+    const assets = fs.readdirSync(assetsDir);
+    if (assets.length > 0) {
+      zip.addLocalFolder(assetsDir);
+      console.log(`   已打入 assets: ${assets.join(', ')}`);
+    }
+  }
+
   const zipPath = path.join(CONFIG.bundleOutputDir, `business-v${bundleVersion}.zip`);
   zip.writeZip(zipPath);
 
@@ -155,6 +189,16 @@ function createZip(bundlePath, bundleVersion) {
 
 function uploadBundle(zipPath, metadata, isDev) {
   return new Promise((resolve, reject) => {
+    const releaseApiKey = process.env.RELEASE_API_KEY?.trim();
+    if (!releaseApiKey) {
+      reject(
+        new Error(
+          '缺少 RELEASE_API_KEY 环境变量，无法上传 Bundle。请先设置发布管理密钥，例如：RELEASE_API_KEY=your-key node scripts/release-bundle.js',
+        ),
+      );
+      return;
+    }
+
     const apiBaseUrl = getApiBaseUrl(isDev);
     console.log(`5. 上传 Bundle... (${apiBaseUrl})`);
 
@@ -180,7 +224,10 @@ function uploadBundle(zipPath, metadata, isDev) {
       port: url.port || (isHttps ? 443 : 80),
       path: url.pathname,
       method: 'POST',
-      headers: form.getHeaders(),
+      headers: {
+        ...form.getHeaders(),
+        'x-release-api-key': releaseApiKey,
+      },
     };
 
     const client = isHttps ? https : http;
@@ -219,7 +266,12 @@ async function main() {
   console.log('  Hot Update Bundle 发布');
   console.log('========================================\n');
 
+  let bundleVersionBumped = false;
+
   try {
+    // 发布前置校验：必须在写 bundle-version.json 和构建 bundle 之前完成（fail-fast）
+    validateReleaseConfig(isDev);
+
     // 读取配置
     const bundleVersionConfig = readJson(CONFIG.bundleVersionPath);
     const pkg = readJson(CONFIG.packageJsonPath);
@@ -238,6 +290,7 @@ async function main() {
     bundleVersionConfig.bundleVersion = newBundleVersion;
     bundleVersionConfig.lastNativeVersion = nativeVersion;
     writeJson(CONFIG.bundleVersionPath, bundleVersionConfig);
+    bundleVersionBumped = true;
 
     // 1. 构建 bundle
     const bundlePath = buildBundle();
@@ -273,14 +326,16 @@ async function main() {
   } catch (error) {
     console.error('\n发布失败:', error.message);
 
-    // 回滚 bundle-version.json
-    try {
-      const config = readJson(CONFIG.bundleVersionPath);
-      config.bundleVersion = config.bundleVersion - 1;
-      writeJson(CONFIG.bundleVersionPath, config);
-      console.log('已回滚 bundle-version.json');
-    } catch {
-      // ignore
+    // 仅在本次确实递增过版本号时才回滚，避免前置校验失败也误减版本
+    if (bundleVersionBumped) {
+      try {
+        const config = readJson(CONFIG.bundleVersionPath);
+        config.bundleVersion = config.bundleVersion - 1;
+        writeJson(CONFIG.bundleVersionPath, config);
+        console.log('已回滚 bundle-version.json');
+      } catch {
+        // ignore
+      }
     }
 
     process.exit(1);

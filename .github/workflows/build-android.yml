@@ -77,6 +77,22 @@ jobs:
         run: npm install
         working-directory: jotbill-app
 
+      - name: Run JS unit tests & typecheck
+        run: |
+          npx jest --forceExit
+          npx tsc --noEmit
+        working-directory: jotbill-app
+        env:
+          CI: true
+
+      - name: Run Android unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest
+        working-directory: jotbill-app/android
+        env:
+          GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.parallel=true -Dorg.gradle.workers.max=4 -Dorg.gradle.caching=true -Xmx4g'
+
       - name: Decode release keystore
         run: |
           if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
@@ -94,6 +110,8 @@ jobs:
         run: node scripts/release.js patch --ci "CI auto release"
         working-directory: jotbill-app
         env:
+          RELEASE_API_KEY: ${{ secrets.RELEASE_API_KEY }}
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
           RELEASE_STORE_FILE: ${{ env.RELEASE_KEYSTORE == 'true' && 'release.keystore' || '' }}
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}

@@ -77,6 +77,16 @@ export interface BillFilter {
   orderDirection?: 'asc' | 'desc';
   sourceType?: TransactionSource;
   keyword?: string;
+  /**
+   * 父分类下钻：true 时 categoryId 命中父分类会连带返回全部子分类账单，
+   * 与 BillDao.getCategoryStats 的父分类上卷口径一致（缺省 false 保持旧行为）。
+   */
+  includeSubcategories?: boolean;
+  /**
+   * 收支口径等价合并：type=income 时连带 refund、type=expense 时连带 fee，
+   * 与报表统计/月度合计口径一致（缺省 false 保持旧行为）。
+   */
+  includeAccountingEquivalents?: boolean;
 }
 
 export interface BillUpdateInput extends Partial<BillInput> {
