@@ -155,7 +155,7 @@
 | 手动重试必然拒绝 | `performUserRetryForSession` 恒返回 `SERVICE_NOT_CONNECTED`（入口壳保留） | 前端入口不可用 |
 | `AI_TRIGGER_ARMED` 死状态 | `CheckoutJourneyState.AI_TRIGGER_ARMED` 枚举与迁移映射保留，生产不可达 | 待随会话链路清理 |
 | 保活为可选轻量层 | 后台守护前台服务需用户开启；无 Shizuku/ADB 自愈；强停/系统冻结仍可能漏采 | 已知限制 |
-| 无服务端能力 | 无服务端规则下发、无服务端去重（`litenote-backend` 非重心）；规则来自本地内置 JSON（`bookkeeping_builtin_rules.json`）+ 用户规则 | 规则更新随版本发布 |
+| 无服务端能力 | 无服务端规则下发、无服务端去重；规则来自本地内置 JSON（`bookkeeping_builtin_rules.json`）+ 用户规则 | 规则更新随版本发布 |
 | 支付方式不可见 | 普通消费通知/结果页不暴露"支付方式"字样（实测 grep 零命中），**"微信零钱 vs 绑卡支付"无法区分** —— 微信/支付宝固定映射到对应平台账户或规则账户；`payMethod` 刻意不做 | 账户推断仅短信层可用 |
 | 账户无卡号字段 | `AccountEntity` 无卡号/尾号字段 ⇒ 短信只能按**银行名→账户名**匹配（`AccountInference.inferFromSignal`），同银行多账户命中**转待确认**（`RULE_ACCOUNT_NEEDS_REVIEW`）、不猜测 | 精度受限，唯一命中才映射 |
 | 无解锁入口 | 用户手改字段自动进 `fieldLocks`（`DataModule.updateBill`），此后**不接受自动链路回填**；当前无"解除字段锁定"UI（刻意取舍：用户优先） | 需解锁功能时另行拍板 |

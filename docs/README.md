@@ -25,11 +25,9 @@
 |---|---|---|
 | [`NEW_PROJECT_KICKOFF_V2.md`](./NEW_PROJECT_KICKOFF_V2.md) | 0.3.3 主设计：完整规格、FR 清单、信息架构 | **设计史料（含已废止需求）**——截图/通知停用时代正文已逐块加注（⚠️ 标记），改代码勿照抄其已废止章节 |
 | [`00-现状正本.md`](./00-现状正本.md) | 精简版方向 / 现状快照（2026-10-24） | 参考；部分口径已加注失效 |
-| [`MIGRATION_MAP.md`](./MIGRATION_MAP.md) | LiteNote → 精简版边界映射 | 参考；阶段边界已被 B1-B3/合并改造接续 |
 | [`ROADMAP_FALLBACK_FIRST.md`](./ROADMAP_FALLBACK_FIRST.md) | 落袋优先路线图 | 批 2/3/4/5 已冻结，部分被 2026-10~11 改造实现 |
 | [`DEVELOPMENT.md`](./DEVELOPMENT.md) / [`TESTING.md`](./TESTING.md) | 开发环境与构建 / 测试指南 | 稳定 |
 | [`lean-icon-system.md`](./lean-icon-system.md) | 图标系统规范 | 稳定 |
-| [`LITENOTE_COMPARISON_2026-10-10_payment_overlay.md`](./LITENOTE_COMPARISON_2026-10-10_payment_overlay.md) | 上游 LiteNote 弹窗机制对照（架构债出处） | 稳定 |
 | [`FIX_TASK_2026-09-29_attribution_pending_dup.md`](./FIX_TASK_2026-09-29_attribution_pending_dup.md) | 归属/待确认重复取证与修复（D-25 出处） | 问题已处置 |
 
 ## 三、历史与过程（取证用，不引导开发）

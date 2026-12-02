@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 付款确认弹窗:移植自 LiteNote payment_overlay.xml(Neo-Brutalism),
+<!-- 付款确认弹窗（Neo-Brutalism 风格）,
     增加商户行/可编辑金额/账户 chips;数据源为本地待确认确认入口 -->
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"

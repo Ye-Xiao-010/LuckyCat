@@ -130,8 +130,7 @@
 │       ├── keepalive/              # 识别保活
 │       ├── security/               # Keystore
 │       └── hotupdate/              # 热更新
-├── docs/                           # 现状规格、决策日志与开发文档
-└── litenote-backend/               # 历史遗留后端，不参与当前应用运行
+└── docs/                           # 现状规格、决策日志与开发文档
 ```
 
 > 包名 `com.jotbill.app` 为历史沿用，不影响应用功能。

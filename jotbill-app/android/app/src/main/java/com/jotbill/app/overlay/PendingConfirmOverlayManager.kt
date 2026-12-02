@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /**
- * 付款确认弹窗（移植自 LiteNote PaymentOverlayManager 的 UI 骨架）。
+ * 付款确认弹窗。
  *
  * 待确认创建事件到达时，在当前应用上方弹出确认卡片：预填金额/商户/账户，
  * 用户选分类、可改金额，一键经共享确认入口
@@ -1328,12 +1328,11 @@ internal object PendingConfirmOverlayManager {
      * 本项目 2026-10-10 的"弹窗不出现"问题正是卡在这个盲区上：只能靠肉眼比对截图，
      * 无法从日志区分"门禁挡住"与"弹了但没上屏"。
      *
-     * 上游 LiteNote 的 `PaymentOverlayManager.showPaymentOverlay()` 里写了这个自检
-     * （`postDelayed(500)` 查 `isAttachedToWindow`，成功打 INFO、失败打 WARN），
-     * 本方法即移植自那里。
+     * 本方法在 `postDelayed(500)` 后检查 `isAttachedToWindow`，
+     * 成功打 INFO、失败打 WARN。
      *
-     * 与上游的差别：多一道**身份校验**。500ms 内弹窗可能已被关闭（CLOSE_X /
-     * 成功反馈 / `setEnabled(false)`），上游写法只看 `overlayView != null`，
+     * **身份校验**：500ms 内弹窗可能已被关闭（CLOSE_X /
+     * 成功反馈 / `setEnabled(false)`），若只看 `overlayView != null`，
      * 会把"我们自己关掉的"误报成"被系统移除"。这里比对 `overlayView === view`，
      * 不是当前弹窗则静默跳过。
      *

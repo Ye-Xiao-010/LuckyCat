@@ -11,18 +11,15 @@
 
 发生冲突时按以下顺序处理：
 
-1. `docs/types/Native.d.ts`：React Native 与 Android 原生层的唯一接口契约。
-2. `docs/DECISIONS.md`：已经确认的产品和工程决策。
-3. `docs/NEW_PROJECT_KICKOFF_V2.md`：目标架构、业务规则和验收标准。
-4. `docs/tdd/02_room_schema.md`、`03_native_module.md`、`06_phase2_tasks.md`：阶段二技术实现细节。
-5. `docs/MIGRATION_MAP.md`：LiteNote 文件迁移清单。
+1. `docs/DECISIONS.md`：已经确认的产品和工程决策。
+2. `docs/NEW_PROJECT_KICKOFF_V2.md`：目标架构、业务规则和验收标准。
+3. `docs/CURRENT_SYSTEM.md`：自动记账现状规格。
 
 ## 当前代码边界
 
 - `jotbill-app/` 是 JotBill React Native 迁移基线，当前包名仍为 `com.jotbill.app`。
-- `litenote-backend/` 只用于运行和核对 LiteNote 基线，不是 JotBill 的目标运行时。
+- 项目为单机本地优先，无服务端；旧 NestJS 后端已移除。
 - JotBill 的 Room、SQLCipher、Native Module 和本地识别链路尚未全部落地。
-- 不得把旧后端 API 作为 JotBill 本地数据层的临时替代品。
 
 ## 开发前环境
 
